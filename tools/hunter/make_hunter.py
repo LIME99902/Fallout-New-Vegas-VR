@@ -488,8 +488,8 @@ rq = Rec('QUST', RQ_ID, subs=[['EDID', z('FNVVRMCRipperOnTheHill')], ['FULL', z(
     ['INDX', struct.pack('<h', 20)], ['QSDT', b'\x00'], ['CNAM', z("The Legion's ripper is a centurion named Judas, working out of the Fort's weather station with a Big Mountain Auto-Doc. "
         "Now to find out who supplies him.")], ['SCHR', SCHR0],
     ['INDX', struct.pack('<h', 100)], ['QSDT', b'\x01'], ['CNAM', z("Ulysses has been supplying the Legion's chrome from Big Mountain - the Auto-Doc and all the hardware in the Fort came through him.")], ['SCHR', SCHR0],
-    ['QOBJ', struct.pack('<i', 10)], ['NNAM', z("Find the Legion's ripperdoc at the Fort.")], ['QSTA', fid(JUDAS_REF) + bytes(4)],
-    ['QOBJ', struct.pack('<i', 20)], ['NNAM', z("Find out who supplies the Legion's chrome.")], ['QSTA', fid(JUDAS_REF) + bytes(4)]])
+    ['QOBJ', struct.pack('<i', 10)], ['NNAM', z("Find the Legion's ripperdoc at the Fort.")],
+    ['QOBJ', struct.pack('<i', 20)], ['NNAM', z("Find out who supplies the Legion's chrome.")]])
 
 # his dialogue
 def jinfo(text, prompt=None, choices=(), goodbye=False, conds=(), act=None, chrome=False):
@@ -557,6 +557,7 @@ T_ROBO = new()
 hr = info("Robobrains, huh? Basically slaves themselves. Too bad you weren't NCR - might've been worth something then.", goodbye=True)
 dial_items += [topic(T_ROBO, 'FNVVRMCHunterTopicRobo', 'Robobrains'), Grup(T_ROBO, 7, [hr])]
 
+# (2.18.10: neither quest has map markers - you find Judas and Ulysses yourself)
 # (2.18.9) after Ripper on the Hill, away from the Fort: Hunter's take on it (FNVR.dll sets FNVVRMCRipperTalk once you've left),
 # the Ulysses choices, his chrome discount, and the quest Assassinate the Assassin (kill Ulysses: +50 NCR fame, given by FNVR.dll)
 g_rtalk = glob_rec('FNVVRMCRipperTalk')          # 1: the quest is done and you've left the Fort
@@ -572,7 +573,7 @@ aq = Rec('QUST', AQ_ID, subs=[['EDID', z('FNVVRMCAssassinateTheAssassin')], ['FU
     ['INDX', struct.pack('<h', 10)], ['QSDT', b'\x00'], ['CNAM', z("Ulysses has been playing both sides - supplying the Legion's chrome from Big Mountain while working as their assassin. "
         "Hunter says putting him down would cut the Legion off from its chrome for good, and help the NCR a lot.")], ['SCHR', SCHR0],
     ['INDX', struct.pack('<h', 100)], ['QSDT', b'\x01'], ['CNAM', z("Ulysses is dead. The Legion's chrome supply died with him, and the NCR is grateful.")], ['SCHR', SCHR0],
-    ['QOBJ', struct.pack('<i', 10)], ['NNAM', z("Kill Ulysses.")], ['QSTA', fid(ULYSSES_REF) + bytes(4)]])
+    ['QOBJ', struct.pack('<i', 10)], ['NNAM', z("Kill Ulysses.")]])
 T_RA, T_RFRIEND, T_RKILLED, T_RHUNT = new(), new(), new(), new()
 P_RA = "Get the answer you wanted?"
 P_RFRIEND = "I know Ulysses. He's a friend of mine. Had a bit of a misunderstanding, but we're cool now."
