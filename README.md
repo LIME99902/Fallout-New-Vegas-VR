@@ -53,6 +53,7 @@ FNVR writes a log to `Fallout New Vegas\FNVR.log` (next to `FalloutNV.exe`). If 
   - **Play style:** standing, or **seated**.
   - **Left-handed** on or off.
   - **Calibrate height and arms:** two quick steps (height, then both arms out). It works right on the main menu.
+  - **Controller hand position:** if your in-game hands don't line up with your real ones (higher, off to a side, arms too long - e.g. Quest 2 or PS VR2 Sense controllers), nudge each hand left/right, up/down and back/forward on its controller, up to 15 cm each way. Also under Controls → Controller hand position.
   - **Start playing:** a profile that isn't calibrated is calibrated first.
 - It can be turned off under Body & profiles → Setup screen at startup.
 
