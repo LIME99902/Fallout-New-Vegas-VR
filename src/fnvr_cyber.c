@@ -1155,6 +1155,21 @@ static void Cy_HunterMateTick(double now)
     else if (mate != g_cyMate) Log("Hunter companion: %s", mate == 1 ? "with you" : mate == 2 ? "waiting at the clinic" : "not with you");
     if (mate != g_cyMate && g_cyMate == 1 && mate == 2) UIMessage("Hunter is heading back to the clinic");
     g_cyMate = mate; g_cyHeart2 = r >= 100;
+    /* the first time you reach the Fort (Fortification Hill's camp) with him: he has something to say about Caesar */
+    static void *f = NULL; static bool fBad = false, fDone = false;
+    bool menu = ((const volatile bool *)0x011F308F)[1009] || ((const volatile bool *)0x011F308F)[1056];
+    if (mate == 1 && !fBad && !fDone && !menu && g_inGameplay) {
+        if (!f) { f = Cy_Compile("int iV\nBegin Function { }\nset iV to 0\nif FNVVRMCHunterFortSaid\nset iV to 2\n"
+                "elseif player.GetDistance TheFortMapMarker < 3000\nif FNVVRMCHunterREF.GetDistance player < 2000\nif FNVVRMCHunterREF.IsInCombat == 0\n"
+                "set FNVVRMCHunterFortSaid to 1\nFNVVRMCHunterREF.StartConversation player FNVVRMCHunterTopicFort\nset iV to 1\nendif\nendif\nendif\n"
+                "SetFunctionValue iV\nEnd\n");
+            if (!f) { fBad = true; Log("Hunter companion: no Fort conversation (FNVVRMC - Hunter.esp 2.18.6 or newer isn't loaded)"); } }
+        double fv = 0;
+        if (f && Cy_CallNum(f, 0, 0, &fv)) {
+            if (fv > 1.5) fDone = true;
+            else if (fv > 0.5) { fDone = true; Log("Hunter companion: you made it to the Fort - he has a word about Caesar"); }
+        }
+    }
 }
 /* Second Heart: your health runs out - back to full and Chrome Overload; once a (game) day */
 static void Cy_SecondHeartTick(double now)

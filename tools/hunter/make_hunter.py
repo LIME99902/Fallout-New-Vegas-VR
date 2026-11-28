@@ -398,9 +398,32 @@ for r in walk(dial_items):
         r.subs = [x for x in r.subs if x[0] != 'TCLT']
         r.subs[first:first] = [['TCLT', t] for t in extra + [fid(t) for t in TOPICS]]
 
+# (2.18.6) the first time you reach the Fort with him as your companion: FNVR.dll sets FNVVRMCHunterFortSaid and has him start
+# this conversation (topic FNVVRMCHunterTopicFort). Added after the topic lists above are filled in: these keep their own choices.
+FORTSAID_ID = new()
+fortg = Rec('GLOB', FORTSAID_ID, subs=[['EDID', z('FNVVRMCHunterFortSaid')], ['FNAM', b's'], ['FLTV', f32(0.0)]])
+T_FORT, T_F_PLAN, T_F_HEAR, T_F_DOC = new(), new(), new(), new()
+P_PLAN, P_HEAR = "Sounds like a plan.", "Actually, I wanna hear him out."
+P_DOC = "Wonder if we'll see that Legion ripperdoc you mentioned. Could compare your work."
+fo = info("Really gonna zero Caesar today? Never thought I'd live to see the day. Maybe my brothers' deaths really will be for "
+          "something more than a dam. This place could use some more red. What do you think, Six?", choices=(T_F_PLAN, T_F_HEAR, T_F_DOC))
+fp = Rec('INFO', new(), subs=[['DATA', bytes([0, 0, 0x01, 0])], ['QSTI', fid(QST_ID)], ['PNAM', fid(0)],
+                              ['CTDA', cond_is_hunter()], ['SCHR', SCHR0], ['NEXT', b''], ['SCHR', SCHR0], ['RNAM', z(P_PLAN)], ['ANAM', fid(NPC_ID)]])
+fh = info("Intel first, then we kill the gonk. Fine, I guess. Just don't get any ideas from the gonk - head full of lies and old world junk.",
+          prompt=P_HEAR, goodbye=True)
+fd = info("Yeah, right. These guys look like he just cut 'em up and bolted the stuff on 'em. He's probably never even heard of an "
+          "Auto-Doc before - only a couple of 'em outside of Big Mountain that I know of, and definitely the only one around the dam. "
+          "Crazy gonk. Wouldn't mind finding out their supplier, though. As far as I know there's only one courier that would be "
+          "supplying the Legion and could get into and out of Big Mountain. The NCR would pay a good sum if we stop the Legion "
+          "from being able to chrome up, and have actual evidence of who's supplying them.", prompt=P_DOC, choices=(T_F_PLAN, T_F_HEAR))
+dial_items += [topic(T_FORT, 'FNVVRMCHunterTopicFort', 'The Fort'), Grup(T_FORT, 7, [fo]),
+               topic(T_F_PLAN, 'FNVVRMCHunterTopicFortPlan', P_PLAN), Grup(T_F_PLAN, 7, [fp]),
+               topic(T_F_HEAR, 'FNVVRMCHunterTopicFortHear', P_HEAR), Grup(T_F_HEAR, 7, [fh]),
+               topic(T_F_DOC, 'FNVVRMCHunterTopicFortDoc', P_DOC), Grup(T_F_DOC, 7, [fd])]
+
 # ---------------------------------------------------------------- write
 top = [
-    Grup(b'GLOB', 0, [glob, mateg, heartg]),
+    Grup(b'GLOB', 0, [glob, mateg, heartg, fortg]),
     Grup(b'ENCH', 0, [ench]),
     Grup(b'ARMO', 0, [arm, hlm]),
     Grup(b'WEAP', 0, [vec]),
