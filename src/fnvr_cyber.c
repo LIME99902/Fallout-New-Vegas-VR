@@ -1171,6 +1171,44 @@ static void Cy_HunterMateTick(double now)
         }
     }
 }
+/* Ripper on the Hill (FNVVRMC - Hunter.esp): asking Hunter at the Fort about the Legion's ripperdoc starts it; Judas, in the Fort's
+   Weather Monitoring Station, talks first when you walk in; a fight when the talk goes wrong; done when he names Ulysses or you
+   take the supply report off him. The dialogue sets the globals, this runs the quest and the fights. */
+static void Cy_JudasTick(double now)
+{
+    static double next = 0; static void *s = NULL, *sDoc = NULL; static bool bad = false, docNear = false;
+    if (bad || now < next) return;
+    next = now + 500.0;
+    if (((const volatile bool *)0x011F308F)[1009] || ((const volatile bool *)0x011F308F)[1056] || !g_inGameplay) return;   /* (not mid-conversation or VATS) */
+    if (!s) {
+        s = Cy_Compile("int iR\nint iA\nBegin Function { }\nset iR to 0\nset iA to 0\n"
+            "if FNVVRMCRipperStart == 1\nset FNVVRMCRipperStart to 2\nif GetStage FNVVRMCRipperOnTheHill < 10\nSetStage FNVVRMCRipperOnTheHill 10\nSetObjectiveDisplayed FNVVRMCRipperOnTheHill 10 1\nset iR to 1\nendif\nendif\n"
+            "if FNVVRMCJudasMet == 0\nif FNVVRMCJudasREF.GetDead == 0\nif player.GetInSameCell FNVVRMCJudasREF\nif player.GetDistance FNVVRMCJudasREF < 700\n"
+            "set FNVVRMCJudasMet to 1\nif GetStage FNVVRMCRipperOnTheHill == 10\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 10 1\nSetObjectiveDisplayed FNVVRMCRipperOnTheHill 20 1\nSetStage FNVVRMCRipperOnTheHill 20\nendif\n"
+            "FNVVRMCJudasREF.StartConversation player FNVVRMCJudasTopicIntro\nset iR to 2\nendif\nendif\nendif\nendif\n"
+            "if FNVVRMCJudasAct == 1\nset FNVVRMCJudasAct to 0\nFNVVRMCJudasREF.StartCombat player\nset iR to 3\nendif\n"
+            "if FNVVRMCJudasAct == 2\nset FNVVRMCJudasAct to 0\nset iA to 1\nendif\n"
+            "if player.GetItemCount FNVVRMCUlyssesReport > 0\nset iA to 1\nendif\n"
+            "if iA\nif GetStage FNVVRMCRipperOnTheHill < 100\nif GetStage FNVVRMCRipperOnTheHill < 10\nSetStage FNVVRMCRipperOnTheHill 10\nendif\n"
+            "SetObjectiveDisplayed FNVVRMCRipperOnTheHill 20 1\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 10 1\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 20 1\n"
+            "SetStage FNVVRMCRipperOnTheHill 100\nset iR to 5\nendif\nendif\n"
+            "SetFunctionValue iR\nEnd\n");
+        sDoc = Cy_Compile("float fV\nBegin Function { }\nset fV to 99999\nif player.GetInSameCell FNVVRMCJudasAutoDocREF\nset fV to player.GetDistance FNVVRMCJudasAutoDocREF\nendif\nSetFunctionValue fV\nEnd\n");
+        if (!s) { bad = true; Log("Ripper on the Hill: not available (FNVVRMC - Hunter.esp 2.18.7 or newer isn't loaded)"); return; }
+        Log("Ripper on the Hill: ready");
+    }
+    double v = 0;
+    if (Cy_CallNum(s, 0, 0, &v)) {
+        int r = (int)v;
+        if (r == 1) Log("Ripper on the Hill: started (Hunter asked about the Legion's ripper)");
+        else if (r == 2) Log("Ripper on the Hill: you walked in on Judas - he's talking");
+        else if (r == 3) { Log("Ripper on the Hill: Judas attacks"); UIMessage("Judas attacks!"); }
+        else if (r == 5) Log("Ripper on the Hill: done - Ulysses supplies the Legion's chrome");
+    }
+    double d = 99999; if (sDoc) Cy_CallNum(sDoc, 0, 0, &d);   /* the Big MT Auto-Doc greets you when you step up to it */
+    if (d < 220.0 && !docNear) { docNear = true; UIMessage("Auto-Doc: \"Welcome, patient. Step into the examination field for a full restoration.\""); }
+    else if (d > 400.0) docNear = false;
+}
 /* Second Heart: your health runs out - back to full and Chrome Overload; once a (game) day */
 static void Cy_SecondHeartTick(double now)
 {
@@ -1437,6 +1475,7 @@ static void Cy_Tick(void)
     g_cyPlayerLvl = g_cyPlvShown;
     Ce_Tick(now);
     Cy_HunterMateTick(now);
+    Cy_JudasTick(now);
     Cy_SecondHeartTick(now);
     Cy_FireTick(now);
     if (g_cyActivate) { g_cyActivate = false; Cy_AbilityStart(); }

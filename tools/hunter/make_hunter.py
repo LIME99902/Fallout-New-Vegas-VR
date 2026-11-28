@@ -421,22 +421,154 @@ dial_items += [topic(T_FORT, 'FNVVRMCHunterTopicFort', 'The Fort'), Grup(T_FORT,
                topic(T_F_HEAR, 'FNVVRMCHunterTopicFortHear', P_HEAR), Grup(T_F_HEAR, 7, [fh]),
                topic(T_F_DOC, 'FNVVRMCHunterTopicFortDoc', P_DOC), Grup(T_F_DOC, 7, [fd])]
 
+# (2.18.7) Ripper on the Hill: asking Hunter about the Legion's ripperdoc at the Fort starts it. Judas, the Legion's ripper, works
+# in the Weather Monitoring Station at the Fort, with a Big MT Auto-Doc. He talks first when you walk in (FNVR.dll starts it).
+# Learn from him that Ulysses supplies the Legion - or take the supply report off his body - and the quest is done.
+# FNVR.dll runs the quest stages and objectives, the fights and the ripperdoc (globals below).
+def glob_rec(edid, v=0.0, t=b's'):
+    g = Rec('GLOB', new(), subs=[['EDID', z(edid)], ['FNAM', t], ['FLTV', f32(v)]]); return g
+g_start = glob_rec('FNVVRMCRipperStart')   # 1: start the quest (Hunter's answer), 2: started
+g_met = glob_rec('FNVVRMCJudasMet')        # 1: Judas has spoken to you
+g_act = glob_rec('FNVVRMCJudasAct')        # 1: he attacks you, 2: he named Ulysses (quest done)
+def set_glob(r, g, v):   # result script: set <global> to v (one digit), compiled the way the game does it
+    k = [i for i, x in enumerate(r.subs) if x[0] == 'SCHR'][0]
+    r.subs[k:k + 1] = [['SCHR', struct.pack('<IIIIHH', 0, 1, 11, 0, 0, 1)], ['SCDA', bytes.fromhex('15000700470100020020') + bytes([0x30 + v])],
+                       ['SCTX', ('set %s to %d' % (g.edid(), v)).encode()], ['SCRO', fid(g.fid)]]
+set_glob(fd, g_start, 1)
+
+# the supply report on his body
+_, notes = read_plugin(UP + 'FalloutNV.esm', want={'NOTE', 'NPC_'})
+NOTE_ID = new()
+note = Rec('NOTE', NOTE_ID, subs=[['EDID', z('FNVVRMCUlyssesReport')], ['OBND', bytes(12)], ['FULL', z('Ulysses BMT Supply Report')], ['DATA', b'\x01'],
+    ['TNAM', z("BMT SUPPLY REPORT\r\nFor: the Legion's ripper, the Fort\r\nCourier: Ulysses\r\n\r\n"
+               "Delivered:\r\n- One Auto-Doc, Big Mountain make. Robobrains carried it halfway; slaves the rest of the way up the hill.\r\n"
+               "- Cybernetic limbs, dermal plating and spare servos from the Think Tank's stores.\r\n"
+               "- Power cells, surgical tools and parts for the Auto-Doc.\r\n\r\n"
+               "Next run when the road allows. Tell no one where it comes from.\r\n- U.")]])
+# Judas: a centurion in heavy armor, Hunter's height; not with any faction, he only fights when the talk goes wrong
+NPCS = {r.edid(): r for r in walk(notes) if r.typ == 'NPC_'}
+JUDAS_ID = new()
+jud = NPCS['VHDCLCenturion1'].copy(); jud.fid = JUDAS_ID
+js = []
+for s_, d_ in jud.subs:
+    if s_ in ('SCRI', 'CNTO', 'COED', 'PKID', 'SNAM', 'TPLT', 'INAM'): continue
+    if s_ == 'ACBS':
+        ac = bytearray(d_); fl_ = (struct.unpack_from('<I', ac, 0)[0] | 0x20) & ~0x80   # unique; a fixed level
+        struct.pack_into('<I', ac, 0, fl_); struct.pack_into('<h', ac, 8, 30)
+        if len(ac) >= 24: struct.pack_into('<H', ac, 22, 0)   # (nothing from a template)
+        d_ = bytes(ac)
+    if s_ == 'AIDT':
+        ai = bytearray(d_); ai[0] = 0; ai[14] = 0; d_ = bytes(ai)   # unaggressive, helps nobody
+    js.append([s_, d_])
+    if s_ == 'AIDT':
+        js.append(['PKID', fid(FNV['DefaultSandboxEditorLocation256NoSleepOrWander'].fid)])
+k = [i for i, x in enumerate(js) if x[0] in ('AIDT', 'PKID')][0]
+for item in (0xEE481, 0xEE483, 0x15430B, NOTE_ID):   # centurion armor and helmet, machete gladius, the report
+    js.insert(k, ['CNTO', fid(item) + struct.pack('<i', 1)]); k += 1
+jud.subs = js
+jud.set('EDID', z('FNVVRMCJudas')); jud.set('FULL', z('Judas'))
+jud.set('NAM6', f32(1.17))   # as tall as Hunter
+# placed just inside the Weather Monitoring Station's door, facing it; the Auto-Doc beside him
+WS_CELL = 0x12428F
+JUDAS_REF = new()
+jref = Rec('ACHR', JUDAS_REF, flags=0x400, subs=[['EDID', z('FNVVRMCJudasREF')], ['NAME', fid(JUDAS_ID)],
+                                                 ['DATA', f32(2840.0, 720.0, 17408.0, 0.0, 0.0, 3.14159)]])
+ADOC_REF = new()
+aref = Rec('REFR', ADOC_REF, flags=0x400, subs=[['EDID', z('FNVVRMCJudasAutoDocREF')], ['NAME', fid(0x05004521)],   # Old World Blues' Auto-Doc
+                                                ['DATA', f32(3040.0, 860.0, 17408.0, 0.0, 0.0, 1.5708)]])
+_, wcells = read_plugin(UP + 'FalloutNV.esm', want={'CELL'})
+wscell = [r for r in walk(wcells) if r.typ == 'CELL' and r.fid == WS_CELL][0].copy()
+cell_grp.items[0].items.append(Grup(8, 3, [wscell, Grup(WS_CELL, 6, [Grup(WS_CELL, 8, [jref, aref])])]))   # (block 7, sub-block 8)
+
+# the quest
+RQ_ID = new()
+rq = Rec('QUST', RQ_ID, subs=[['EDID', z('FNVVRMCRipperOnTheHill')], ['FULL', z('Ripper on the Hill')], ['DATA', bytes([0x00, 60, 0, 0]) + f32(0.0)],
+    ['INDX', struct.pack('<h', 10)], ['QSDT', b'\x00'], ['CNAM', z("Hunter thinks the Legion has a ripperdoc of its own at the Fort, and wonders who supplies their chrome. "
+        "Only one courier gets in and out of Big Mountain - and the NCR would pay well for proof.")], ['SCHR', SCHR0],
+    ['INDX', struct.pack('<h', 20)], ['QSDT', b'\x00'], ['CNAM', z("The Legion's ripper is a centurion named Judas, working out of the Fort's weather station with a Big Mountain Auto-Doc. "
+        "Now to find out who supplies him.")], ['SCHR', SCHR0],
+    ['INDX', struct.pack('<h', 100)], ['QSDT', b'\x01'], ['CNAM', z("Ulysses has been supplying the Legion's chrome from Big Mountain - the Auto-Doc and all the hardware in the Fort came through him.")], ['SCHR', SCHR0],
+    ['QOBJ', struct.pack('<i', 10)], ['NNAM', z("Find the Legion's ripperdoc at the Fort.")], ['QSTA', fid(JUDAS_REF) + bytes(4)],
+    ['QOBJ', struct.pack('<i', 20)], ['NNAM', z("Find out who supplies the Legion's chrome.")], ['QSTA', fid(JUDAS_REF) + bytes(4)]])
+
+# his dialogue
+def jinfo(text, prompt=None, choices=(), goodbye=False, conds=(), act=None, chrome=False):
+    r = info(text, prompt=prompt, choices=choices, goodbye=goodbye, script_set=chrome)
+    for x in r.subs:
+        if x[0] == 'CTDA' and x[1] == cond_is_hunter(): x[1] = struct.pack('<B3sfHHIIII', 0, b'\0\0\0', 1.0, 72, 0, JUDAS_ID, 0, 0, 0)
+        if x[0] == 'ANAM': x[1] = fid(JUDAS_ID)
+    if conds: add_conds(r, conds)
+    if act is not None: set_glob(r, g_act, act)
+    return r
+def silent(prompt, goodbye=True, conds=()):   # a choice he doesn't answer (it just ends the talk)
+    r = Rec('INFO', new(), subs=[['DATA', bytes([0, 0, 0x01 if goodbye else 0, 0])], ['QSTI', fid(QST_ID)], ['PNAM', fid(0)],
+                                 ['CTDA', struct.pack('<B3sfHHIIII', 0, b'\0\0\0', 1.0, 72, 0, JUDAS_ID, 0, 0, 0)],
+                                 ['SCHR', SCHR0], ['NEXT', b''], ['SCHR', SCHR0], ['RNAM', z(prompt)], ['ANAM', fid(JUDAS_ID)]])
+    if conds: add_conds(r, conds)
+    return r
+SPEECH = lambda v: cond(14, 43, 0, op=0x60, val=float(v), runon=1)                     # the player's Speech >= v
+HUNTER_HERE = [cond(74, MATE_ID, 0, op=0, val=1.0),   # with you, and close: Hunter's GetDistance to the player < 2000
+               ['CTDA', struct.pack('<B3sfHHIIII', 0x80, b'\0\0\0', 2000.0, 1, 0, 0x14, 0, 2, REF_ID)]]
+CAESAR_DEAD = cond(84, CAESAR, 0, op=0x60, val=1.0)
+LEGION = 0x000F43DD   # RepNVCaesarsLegion
+LEGION_FRIEND = [cond(573, LEGION, 1, op=0x60, val=40.0), cond(573, LEGION, 0, op=0x80, val=12.0), cond(74, MATE_ID, 0, op=0x20, val=1.0)]   # liked, Hunter not with you (!= 1)
+TJ = {k: new() for k in ('INTRO', 'HUNTER', 'NOREDS', 'CAESAR', 'LEAVE', 'WHO', 'ANSWER', 'BMT', 'CHROME')}
+PR = {'HUNTER': "So you're the Legion's ripper. With a rig like that, I'd expect some nicer-looking installs on the reds outside.",
+      'NOREDS': "Not any reds left after our walk through the Fort. Not even Caesar.",
+      'CAESAR': "Caesar wanted to see me, and nobody seemed to mind my friend here. Think they were scared of him.",
+      'LEAVE': "[Leave]",
+      'WHO': "[Speech 69] So who's supplying you with all this anyway? Even the NCR doesn't have an Auto-Doc like that.",
+      'ANSWER': "[Speech 75] Didn't answer my question.",
+      'BMT': "I've been to Big Mountain before, and left.",
+      'CHROME': "I'm looking for chrome."}
+FIRST = (TJ['HUNTER'], TJ['CHROME'], TJ['LEAVE'])
+OPENING = ("Looks like you aren't supposed to be here. Hah! See the look on your face - I'm kidding. What kind of business would I be "
+           "running if I killed all my customers? Actually, that would probably be pretty profitable too. Anyway, you looking for chrome or just gonna stare?")
+j_intro = jinfo(OPENING, choices=FIRST)
+j_greet = jinfo("Anyway, you looking for chrome or just gonna stare?", choices=FIRST, conds=[cond(74, g_met.fid, 0, op=0, val=1.0)])
+j_hunter = jinfo("Seen your work too, but looking good isn't part of Caesar's ideals. The burn marks and exposed bolts are on purpose - to show the pain "
+    "that comes with becoming part machine, and never forgetting the humanity you've lost. Seems you're a perfect example of that. "
+    "Looks like you got the same body exo I got. Was at the dam that first fight too. Lost my legs and one arm. Luckily this machine was here "
+    "for when some of us got back - if they cared to drag us back here, which most could care less about, especially with how pissed Caesar was that day. "
+    "Most that got back got lashed or crucified. Anyway, how'd an NCR Ranger get all the way through camp without getting flatlined?",
+    prompt=PR['HUNTER'], choices=(TJ['NOREDS'], TJ['CAESAR']), conds=HUNTER_HERE)
+j_noreds = jinfo("Well then, seems everything ends in blood around here.", prompt=PR['NOREDS'], goodbye=True, conds=[CAESAR_DEAD], act=1)
+j_caesar = jinfo("Real funny. I'll give you one chance to leave here and not come back, or we can do this now.", prompt=PR['CAESAR'], choices=(TJ['LEAVE'], TJ['WHO']))
+j_leave = silent(PR['LEAVE'])
+j_who = jinfo("Who do you think? The same guy the NCR used to get their equipment. Only guy to walk in and out of that place for a hundred years.",
+              prompt=PR['WHO'], choices=(TJ['ANSWER'], TJ['BMT']), conds=[SPEECH(69)])
+j_whoF = jinfo("Wrong question, choom.", prompt=PR['WHO'], goodbye=True, act=1); j_whoF.set('PNAM', fid(j_who.fid))
+j_ans = jinfo("Fine. It was Ulysses that brought everything here, with the help of some robobrains to lift this thing halfway, and then a couple dozen "
+              "slaves the rest of the way to the Fort. You'd be surprised how heavy that thing is.", prompt=PR['ANSWER'], goodbye=True, conds=[SPEECH(75)], act=2)
+j_ansF = jinfo("You ask too many questions.", prompt=PR['ANSWER'], goodbye=True, act=1); j_ansF.set('PNAM', fid(j_ans.fid))
+j_bmt = jinfo("Well, ain't that something. Look, I don't care, kid. You're not buying, then you're leaving. End of story.",
+              prompt=PR['BMT'], goodbye=True, conds=[qdone(0x05002FCC)])
+j_chrome = jinfo("A friend of the Legion is a friend to me. What kinda chrome you looking for?", prompt=PR['CHROME'], choices=(TJ['LEAVE'],),
+                 conds=LEGION_FRIEND, chrome=True)
+TI = {'INTRO': [j_intro], 'HUNTER': [j_hunter], 'NOREDS': [j_noreds], 'CAESAR': [j_caesar], 'LEAVE': [j_leave],
+      'WHO': [j_who, j_whoF], 'ANSWER': [j_ans, j_ansF], 'BMT': [j_bmt], 'CHROME': [j_chrome]}
+for k_, t in TJ.items():
+    nm = 'FNVVRMCJudasTopic' + k_.capitalize()
+    dial_items += [topic(t, nm, PR.get(k_, 'Judas')), Grup(t, 7, TI[k_])]
+dial_items[1].items.append(j_greet)   # (GREETING: once he's met you)
+
 # ---------------------------------------------------------------- write
 top = [
-    Grup(b'GLOB', 0, [glob, mateg, heartg, fortg]),
+    Grup(b'GLOB', 0, [glob, mateg, heartg, fortg, g_start, g_met, g_act]),
     Grup(b'ENCH', 0, [ench]),
     Grup(b'ARMO', 0, [arm, hlm]),
     Grup(b'WEAP', 0, [vec]),
     Grup(b'STAT', 0, [adstat]),
     Grup(b'KEYM', 0, [key]),
     Grup(b'MISC', 0, [fear]),
+    Grup(b'NOTE', 0, [note]),
     Grup(b'CONT', 0, [fl]),
-    Grup(b'NPC_', 0, [npc]),
+    Grup(b'NPC_', 0, [npc, jud]),
     Grup(b'CREA', 0, [boba]),
     cell_grp,
     Grup(b'PERK', 0, [perk2]),
     Grup(b'PACK', 0, [fol]),
-    Grup(b'QUST', 0, [qst]),
+    Grup(b'QUST', 0, [qst, rq]),
     Grup(b'DIAL', 0, dial_items),
 ]
 nrec = sum(1 for _ in walk(top)) + sum(1 for g in top for _ in [0])
