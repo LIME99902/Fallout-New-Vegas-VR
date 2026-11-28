@@ -222,6 +222,8 @@ static float Cy_FireMult(void) { return Cy_FireHot() ? 1.0f + 0.1f * (float)g_cy
 static void *volatile g_cyFHit[32]; static volatile LONG g_cyFHitW = 0, g_cyFHitR = 0;     /* (whoever you hit - for Baptism by Fire) */
 static void *volatile g_cyPKill[16]; static volatile LONG g_cyPKillW = 0, g_cyPKillR = 0;  /* (whoever you killed - Joshua Graham?) */
 static bool g_cyHeart2 = false;   /* (Hunter's companion perk, Second Heart, held) */
+static bool g_cyHunterDisc = false, g_cyDocHunter = false;   /* (half price on Hunter's chrome; the ripperdoc open is Hunter's) */
+#define Cy_Price(c) (g_cyHunterDisc && g_cyDocHunter ? (c)->price / 2 : (c)->price)
 #define CY_PERK_END 10   /* Endurance needed for the chrome perks (any level) */                   /* (read on the game's thread, shown by the panel) */
 static void Cyber_Open(bool atDoc);
 
@@ -395,8 +397,8 @@ static const char *Cy_Install(const CyImpl *c)
     int cap = Cy_Capacity(), used = Cy_LoadUsed();
     bool over = used + c->load > cap;   /* (allowed - but too much chrome risks a Chrome Overload) */
     int caps = Cy_Caps();
-    if (caps < c->price) { snprintf(why, sizeof why, "Not enough caps: %d needed, you have %d", c->price, caps); return why; }
-    Cy_CapsChange(-c->price);
+    if (caps < Cy_Price(c)) { snprintf(why, sizeof why, "Not enough caps: %d needed, you have %d", Cy_Price(c), caps); return why; }
+    Cy_CapsChange(-Cy_Price(c));
     CyInst *in = &g_cyInst[g_cyN]; memset(in, 0, sizeof *in);
     snprintf(in->id, sizeof in->id, "%s", c->id);
     for (int k = 0; k < CY_MAXMOD && c->mod[k].av; k++) {
@@ -405,7 +407,7 @@ static const char *Cy_Install(const CyImpl *c)
     }
     g_cyN++;
     Cy_Buzz(3500);
-    Log("Cyberware: installed %s for %d caps (%d stat changes)", c->name, c->price, in->n);
+    Log("Cyberware: installed %s for %d caps (%d stat changes)", c->name, Cy_Price(c), in->n);
     if (over) snprintf(why, sizeof why, "%s installed - OVER CAPACITY (%d / %d): your hits can now set off a Chrome Overload", c->name, used + c->load, cap);
     else snprintf(why, sizeof why, "%s installed", c->name);
     {   /* Cyber Eyes take the left grip + trigger for the scan: a left-arm launcher or grapple can't fire with them */
@@ -425,7 +427,7 @@ static const char *Cy_Remove(const CyImpl *c)
     if (c->slot == CY_CORE && g_cyTempN) return "Wait for the ability to finish first";
     for (int k = 0; k < g_cyInst[i].n; k++) Cy_ModAV(g_cyInst[i].m[k].av, -g_cyInst[i].m[k].amt);
     memmove(&g_cyInst[i], &g_cyInst[i + 1], sizeof(CyInst) * (size_t)(g_cyN - i - 1)); g_cyN--;
-    int refund = c->price / 4; Cy_CapsChange(refund);
+    int refund = Cy_Price(c) / 4; Cy_CapsChange(refund);
     Cy_Buzz(2000);
     Log("Cyberware: removed %s (refund %d caps)", c->name, refund);
     snprintf(why, sizeof why, "%s removed - %d caps back", c->name, refund);
@@ -1195,6 +1197,11 @@ static void Cy_JudasTick(double now)
             "if FNVVRMCJudasMet == 0\nif FNVVRMCJudasREF.GetDead == 0\nif player.GetInSameCell FNVVRMCJudasREF\nif player.GetDistance FNVVRMCJudasREF < 700\n"
             "set FNVVRMCJudasMet to 1\nif GetStage FNVVRMCRipperOnTheHill == 10\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 10 1\nSetObjectiveDisplayed FNVVRMCRipperOnTheHill 20 1\nSetStage FNVVRMCRipperOnTheHill 20\nendif\n"
             "FNVVRMCJudasREF.StartConversation player FNVVRMCJudasTopicIntro\nset iR to 2\nendif\nendif\nendif\nendif\n"
+            "if FNVVRMCRipperTalk == 0\nif GetStage FNVVRMCRipperOnTheHill >= 100\nif player.GetInSameCell FNVVRMCJudasREF == 0\nif player.GetDistance TheFortMapMarker > 8000\n"
+            "set FNVVRMCRipperTalk to 1\nset iR to 10\nendif\nendif\nendif\nendif\n"
+            "if FNVVRMCAssassinStart == 1\nset FNVVRMCAssassinStart to 2\nSetStage FNVVRMCAssassinateTheAssassin 10\nSetObjectiveDisplayed FNVVRMCAssassinateTheAssassin 10 1\nset iR to 8\nendif\n"
+            "if GetStage FNVVRMCAssassinateTheAssassin == 10\nif NVDLC04UlyssesREF.GetDead\nSetObjectiveCompleted FNVVRMCAssassinateTheAssassin 10 1\n"
+            "SetStage FNVVRMCAssassinateTheAssassin 100\nAddReputation RepNVNCR 1 50\nset iR to 9\nendif\nendif\n"
             "if FNVVRMCJudasAct == 1\nset FNVVRMCJudasAct to 0\nFNVVRMCJudasREF.StartCombat player\nset iR to 3\nendif\n"
             "if FNVVRMCJudasAct == 2\nset FNVVRMCJudasAct to 0\nset iR to 6\nif FNVVRMCHunterMate == 1\nif FNVVRMCHunterREF.GetDead == 0\nif FNVVRMCHunterREF.GetDistance player < 2500\n"
             "FNVVRMCHunterREF.StartConversation player FNVVRMCHunterTopicRobo\nset iR to 7\nendif\nendif\nendif\nendif\n"
@@ -1202,7 +1209,7 @@ static void Cy_JudasTick(double now)
             "if FNVVRMCJudasREF.GetDead\nset iA to 1\nendif\n"
             "if iA\nif GetStage FNVVRMCRipperOnTheHill < 100\nif GetStage FNVVRMCRipperOnTheHill < 10\nSetStage FNVVRMCRipperOnTheHill 10\nendif\n"
             "SetObjectiveDisplayed FNVVRMCRipperOnTheHill 20 1\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 10 1\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 20 1\n"
-            "SetStage FNVVRMCRipperOnTheHill 100\nset iR to 5\nendif\nendif\n"
+            "SetStage FNVVRMCRipperOnTheHill 100\nAddReputation RepNVNCR 1 30\nset iR to 5\nendif\nendif\n"
             "SetFunctionValue iR\nEnd\n");
         sDoc = Cy_Compile("float fV\nBegin Function { }\nset fV to 99999\nif player.GetInSameCell FNVVRMCJudasAutoDocREF\nset fV to player.GetDistance FNVVRMCJudasAutoDocREF\nendif\nSetFunctionValue fV\nEnd\n");
         if (!s) { bad = true; Log("Ripper on the Hill: not available (FNVVRMC - Hunter.esp 2.18.7 or newer isn't loaded)"); return; }
@@ -1214,10 +1221,18 @@ static void Cy_JudasTick(double now)
         if (r == 1) Log("Ripper on the Hill: started (Hunter asked about the Legion's ripper)");
         else if (r == 2) Log("Ripper on the Hill: you walked in on Judas - he's talking");
         else if (r == 3) { Log("Ripper on the Hill: Judas attacks"); UIMessage("Judas attacks!"); }
-        else if (r == 5) Log("Ripper on the Hill: done - Ulysses supplies the Legion's chrome");
+        else if (r == 5) Log("Ripper on the Hill: done - Ulysses supplies the Legion's chrome (+30 NCR fame)");
+        else if (r == 8) Log("Assassinate the Assassin: started - kill Ulysses");
+        else if (r == 9) Log("Assassinate the Assassin: Ulysses is dead - done (+50 NCR fame)");
+        else if (r == 10) Log("Ripper on the Hill: you've left the Fort - Hunter has something to say about it");
         else if (r == 6) { fight = 1; fightAt = now; }   /* (Hunter isn't here: straight to the fight) */
         else if (r == 7) { fight = 2; fightAt = now; sawTalk = false; Log("Ripper on the Hill: Judas named Ulysses - Hunter has something to say"); }
     }
+    static void *sDisc = NULL; static double nextDisc = 0;   /* Hunter's half-price chrome (killing Ulysses) */
+    if (now > nextDisc) { nextDisc = now + 2000.0;
+        if (!sDisc) sDisc = Cy_Compile("int iV\nBegin Function { }\nset iV to FNVVRMCHunterDiscount\nSetFunctionValue iV\nEnd\n");
+        double dv = 0; bool was = g_cyHunterDisc; if (sDisc && Cy_CallNum(sDisc, 0, 0, &dv)) g_cyHunterDisc = dv > 0.5;
+        if (g_cyHunterDisc != was) Log("Cyberware: Hunter's chrome at %s", g_cyHunterDisc ? "half price" : "full price"); }
     double d = 99999; if (sDoc) Cy_CallNum(sDoc, 0, 0, &d);   /* the Big MT Auto-Doc greets you when you step up to it */
     if (d < 220.0 && !docNear) { docNear = true; UIMessage("Auto-Doc: \"Welcome, patient. Step into the examination field for a full restoration.\""); }
     else if (d > 400.0) docNear = false;
@@ -1436,8 +1451,8 @@ static void Cy_Tick(void)
             }
             double v = 0;
             if (hScr && Cy_CallNum(hScr, 0, 0, &v) && v > 0.5 && !(g_setOpen && g_setPage == SP_CYBER)) {
-                g_cyAtDoc = true;
-                Log("Cyberware: Hunter - opening the ripperdoc");
+                g_cyAtDoc = true; g_cyDocHunter = g_cyTalkHunter;
+                Log("Cyberware: %s - opening the ripperdoc%s", g_cyTalkHunter ? "Hunter" : "a ripperdoc", g_cyTalkHunter && g_cyHunterDisc ? " (half price)" : "");
                 Cyber_Open(true);
             }
         }
@@ -1728,8 +1743,8 @@ static void Cy_Draw(void)
         bool sel = i == g_cyItem, foc = sel && g_cyCol == 1, hov = g_cyHoverKind == 2 && g_cyHoverIdx == i, inst = Cy_InstIdx(it[i]->id) >= 0;
         Set_Fill(CY_RX0, y0, CY_RX1, y1, foc ? CY_TEAL : sel ? RGB(18, 50, 54) : hov ? RGB(14, 34, 38) : CY_PANEL);
         Set_Text(g_setFont, foc ? CY_BG : CY_TXT, CY_RX0 + 20, y0, CY_RX1 - 170, y1, it[i]->name, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-        if (inst) snprintf(t, sizeof t, "INSTALLED"); else snprintf(t, sizeof t, "%d C", it[i]->price);
-        Set_Text(g_setFontSmall, foc ? CY_BG : inst ? CY_RED : (caps >= it[i]->price ? CY_TEAL : CY_DIM), CY_RX1 - 170, y0, CY_RX1 - 20, y1, t, DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
+        if (inst) snprintf(t, sizeof t, "INSTALLED"); else snprintf(t, sizeof t, "%d C", Cy_Price(it[i]));
+        Set_Text(g_setFontSmall, foc ? CY_BG : inst ? CY_RED : (caps >= Cy_Price(it[i]) ? CY_TEAL : CY_DIM), CY_RX1 - 170, y0, CY_RX1 - 20, y1, t, DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
     }
     /* details */
     if (ni) {
@@ -1737,7 +1752,7 @@ static void Cy_Draw(void)
         Set_Fill(CY_RX0, CY_DY0, CY_RX1, CY_BTNY1 + 20, CY_PANEL);
         Set_Fill(CY_RX0, CY_DY0, CY_RX1, CY_DY0 + 4, inst ? CY_RED : CY_TEAL);
         Set_Text(g_setFont, CY_TEAL, CY_RX0 + 22, CY_DY0 + 16, CY_RX1 - 20, CY_DY0 + 66, c->name, DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS);
-        snprintf(t, sizeof t, "%s  //  CAPACITY %d  //  %d CAPS", g_cySlotName[c->slot], c->load, c->price);
+        snprintf(t, sizeof t, "%s  //  CAPACITY %d  //  %d CAPS%s", g_cySlotName[c->slot], c->load, Cy_Price(c), Cy_Price(c) != c->price ? " (HUNTER: HALF PRICE)" : "");
         Set_Text(g_setFontSmall, CY_DIM, CY_RX0 + 22, CY_DY0 + 66, CY_RX1 - 20, CY_DY0 + 100, t, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
         Set_Text(g_setFontSmall, CY_TXT, CY_RX0 + 22, CY_DY0 + 112, CY_RX1 - 22, CY_DY0 + 300, c->desc, DT_LEFT | DT_WORDBREAK);
         int ey = CY_DY0 + 310;
@@ -1753,9 +1768,9 @@ static void Cy_Draw(void)
             Set_Text(g_setFontSmall, CY_RED, CY_RX0 + 48, ey, CY_RX1 - 20, ey + 40, sp, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
         }
         int mid = (CY_RX0 + CY_RX1) / 2;
-        snprintf(t, sizeof t, "INSTALL  %d C", c->price);
+        snprintf(t, sizeof t, "INSTALL  %d C", Cy_Price(c));
         Cy_Btn(CY_RX0 + 22, CY_BTNY0, mid - 10, CY_BTNY1, t, (g_cyCol == 2 && g_cyBtn == 0) || (g_cyHoverKind == 3 && g_cyHoverIdx == 0), doc && !inst, CY_TEAL);
-        snprintf(t, sizeof t, "REMOVE  +%d C", c->price / 4);
+        snprintf(t, sizeof t, "REMOVE  +%d C", Cy_Price(c) / 4);
         Cy_Btn(mid + 10, CY_BTNY0, CY_RX1 - 22, CY_BTNY1, t, (g_cyCol == 2 && g_cyBtn == 1) || (g_cyHoverKind == 3 && g_cyHoverIdx == 1), doc && inst, CY_RED);
     }
     /* message line + help */

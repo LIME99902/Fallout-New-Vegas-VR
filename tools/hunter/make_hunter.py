@@ -557,9 +557,60 @@ T_ROBO = new()
 hr = info("Robobrains, huh? Basically slaves themselves. Too bad you weren't NCR - might've been worth something then.", goodbye=True)
 dial_items += [topic(T_ROBO, 'FNVVRMCHunterTopicRobo', 'Robobrains'), Grup(T_ROBO, 7, [hr])]
 
+# (2.18.9) after Ripper on the Hill, away from the Fort: Hunter's take on it (FNVR.dll sets FNVVRMCRipperTalk once you've left),
+# the Ulysses choices, his chrome discount, and the quest Assassinate the Assassin (kill Ulysses: +50 NCR fame, given by FNVR.dll)
+g_rtalk = glob_rec('FNVVRMCRipperTalk')          # 1: the quest is done and you've left the Fort
+g_disc = glob_rec('FNVVRMCHunterDiscount')       # 1: half price on Hunter's chrome
+g_astart = glob_rec('FNVVRMCAssassinStart')      # 1: start Assassinate the Assassin
+ULYSSES, ULYSSES_REF = 0x01003E40, 0x01003E43    # Lonesome Road's Ulysses
+LR_END, LR_APOC = 0x01003615, 0x0100BF03         # The End / The Apocalypse
+UL_DEAD = cond(84, ULYSSES, 0, op=0x60, val=1.0)
+UL_ALIVE = cond(84, ULYSSES, 0, op=0x80, val=1.0)
+def qstate(q, v, orflag=False): return ['CTDA', struct.pack('<B3sfHHIIII', 0x01 if orflag else 0, b'\0\0\0', v, 546, 0, q, 0, 0, 0)]
+AQ_ID = new()
+aq = Rec('QUST', AQ_ID, subs=[['EDID', z('FNVVRMCAssassinateTheAssassin')], ['FULL', z('Assassinate the Assassin')], ['DATA', bytes([0x00, 60, 0, 0]) + f32(0.0)],
+    ['INDX', struct.pack('<h', 10)], ['QSDT', b'\x00'], ['CNAM', z("Ulysses has been playing both sides - supplying the Legion's chrome from Big Mountain while working as their assassin. "
+        "Hunter says putting him down would cut the Legion off from its chrome for good, and help the NCR a lot.")], ['SCHR', SCHR0],
+    ['INDX', struct.pack('<h', 100)], ['QSDT', b'\x01'], ['CNAM', z("Ulysses is dead. The Legion's chrome supply died with him, and the NCR is grateful.")], ['SCHR', SCHR0],
+    ['QOBJ', struct.pack('<i', 10)], ['NNAM', z("Kill Ulysses.")], ['QSTA', fid(ULYSSES_REF) + bytes(4)]])
+T_RA, T_RFRIEND, T_RKILLED, T_RHUNT = new(), new(), new(), new()
+P_RA = "Get the answer you wanted?"
+P_RFRIEND = "I know Ulysses. He's a friend of mine. Had a bit of a misunderstanding, but we're cool now."
+P_RKILLED = "I killed Ulysses already. Put up a good fight, but nothing I couldn't handle."
+P_RHUNT = "Looks like it's time to go hunting."
+ra = info("All that for 30 caps. Learned quite a bit back there. Mostly that we've got someone playing both sides - this Ulysses guy. "
+          "Never seen him before, but I've heard of him. An assassin for the Legion. Could be something to look into; it would help the NCR a lot to put him down. "
+          "That centurion must be pretty smart to program that thing to be that brutal. Or it just came that way. Who knows.",
+          prompt=P_RA, choices=(T_RFRIEND, T_RKILLED, T_RHUNT))
+add_conds(ra, [cond(74, g_rtalk.fid, 0, op=0, val=1.0)])
+ra.set('DATA', bytes([0, 0, 0x04, 0]))   # (said once)
+rf = info("Cool with a Legion assassin. How convenient. If you want the Legion to lose its chrome for sure, we have to put him down.",
+          prompt=P_RFRIEND, choices=(T_RHUNT,) + tuple(TOPICS))
+add_conds(rf, [qstate(LR_END, 1.0, True), qstate(LR_APOC, 1.0), UL_ALIVE])   # (you've been through the Divide, and he lives)
+rk = info("Good riddance, all of it. At least it's over now. I'll put a good word in for you. I'll even throw in a discount on your chrome - "
+          "you'll be the first to get a discount from me. The NCR is pretty stingy on letting chrome go for a good price.",
+          prompt=P_RKILLED, choices=tuple(TOPICS))
+add_conds(rk, [UL_DEAD]); set_glob(rk, g_disc, 1)
+# going hunting: before Lonesome Road it starts Assassinate the Assassin
+rh = Rec('INFO', new(), subs=[['DATA', bytes([0, 0, 0x01, 0])], ['QSTI', fid(QST_ID)], ['PNAM', fid(0)], ['CTDA', cond_is_hunter()],
+                              ['SCHR', SCHR0], ['NEXT', b''], ['SCHR', SCHR0], ['RNAM', z(P_RHUNT)], ['ANAM', fid(NPC_ID)]])
+add_conds(rh, [UL_ALIVE, qstate(LR_END, 0.0), qstate(LR_APOC, 0.0)]); set_glob(rh, g_astart, 1)
+rh2 = Rec('INFO', new(), subs=[['DATA', bytes([0, 0, 0x01, 0])], ['QSTI', fid(QST_ID)], ['PNAM', fid(rh.fid)], ['CTDA', cond_is_hunter()],
+                               ['SCHR', SCHR0], ['NEXT', b''], ['SCHR', SCHR0], ['RNAM', z(P_RHUNT)], ['ANAM', fid(NPC_ID)]])
+add_conds(rh2, [UL_ALIVE])
+dial_items += [topic(T_RA, 'FNVVRMCHunterTopicRipperAnswer', P_RA), Grup(T_RA, 7, [ra]),
+               topic(T_RFRIEND, 'FNVVRMCHunterTopicUlyssesFriend', P_RFRIEND), Grup(T_RFRIEND, 7, [rf]),
+               topic(T_RKILLED, 'FNVVRMCHunterTopicUlyssesKilled', P_RKILLED), Grup(T_RKILLED, 7, [rk]),
+               topic(T_RHUNT, 'FNVVRMCHunterTopicUlyssesHunt', P_RHUNT), Grup(T_RHUNT, 7, [rh, rh2])]
+# "Get the answer you wanted?" offered after every one of Hunter's answers (before Goodbye)
+for r_ in walk(dial_items):
+    if r_.typ == 'INFO' and r_.get('ANAM') == fid(NPC_ID) and any(x[0] == 'TCLT' and x[1] == fid(T_BYE) for x in r_.subs) and r_ is not ra:
+        k_ = [i for i, x in enumerate(r_.subs) if x[0] == 'TCLT' and x[1] == fid(T_BYE)][0]
+        r_.subs.insert(k_, ['TCLT', fid(T_RA)])
+
 # ---------------------------------------------------------------- write
 top = [
-    Grup(b'GLOB', 0, [glob, mateg, heartg, fortg, g_start, g_met, g_act]),
+    Grup(b'GLOB', 0, [glob, mateg, heartg, fortg, g_start, g_met, g_act, g_rtalk, g_disc, g_astart]),
     Grup(b'ENCH', 0, [ench]),
     Grup(b'ARMO', 0, [arm, hlm]),
     Grup(b'WEAP', 0, [vec]),
@@ -573,7 +624,7 @@ top = [
     cell_grp,
     Grup(b'PERK', 0, [perk2]),
     Grup(b'PACK', 0, [fol]),
-    Grup(b'QUST', 0, [qst, rq]),
+    Grup(b'QUST', 0, [qst, rq, aq]),
     Grup(b'DIAL', 0, dial_items),
 ]
 nrec = sum(1 for _ in walk(top)) + sum(1 for g in top for _ in [0])
