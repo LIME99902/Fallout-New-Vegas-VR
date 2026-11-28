@@ -129,11 +129,23 @@ static bool HttpGet(const wchar_t *url, const wchar_t *toFile, char **toMem, DWO
     return HttpGetCurl(url, toFile, toMem, memLen);
 }
 /* the newest release of a GitHub project: the download link of the first file whose name ends with 'suffix' and contains 'need' */
+/* the mod's own download among a release's files: FNVVRMC-<version>.zip (or the older FNVVRMC-<version>-full.zip) - not the
+   Cyberware add-on, the voice add-on, a personal pack or the setup itself */
+static bool ModZip(const char *lfn)   /* (lower-case file name) */
+{
+    if (strncmp(lfn, "fnvvrmc-", 8) || !isdigit((unsigned char)lfn[8])) return false;
+    size_t n = strlen(lfn); if (n < 12 || strcmp(lfn + n - 4, ".zip")) return false;
+    static const char *const notIt[] = { "hunter", "voice", "cyberware", "setup", "addon", "add-on", "source", "debug" };
+    for (size_t i = 0; i < sizeof notIt / sizeof notIt[0]; i++) if (strstr(lfn, notIt[i])) return false;
+    return true;
+}
+static bool g_ghReached;   /* (GitHub answered - so a miss means no download there, not no internet) */
 static bool GitHubAsset(const char *repo, const char *need, const char *suffix, wchar_t *url, wchar_t *name)
 {
     wchar_t api[512]; _snwprintf(api, 511, L"https://api.github.com/repos/%hs/releases?per_page=10", repo); api[511] = 0;
     char *js = NULL; DWORD n = 0;
     if (!HttpGet(api, NULL, &js, &n, true) || !js) return false;
+    if (strstr(js, "\"tag_name\"")) g_ghReached = true;
     bool ok = false; const char *p = js;
     while ((p = strstr(p, "\"browser_download_url\""))) {
         p = strchr(p + 22, '"'); if (!p) break; p++;
@@ -143,7 +155,8 @@ static bool GitHubAsset(const char *repo, const char *need, const char *suffix, 
         size_t fl = strlen(fn), sl = strlen(suffix);
         char lfn[260]; size_t q = 0; for (; fn[q] && q < sizeof lfn - 1; q++) lfn[q] = (char)tolower((unsigned char)fn[q]); lfn[q] = 0;
         bool junk = strstr(lfn, "pdb") || strstr(lfn, "source") || strstr(lfn, "debug") || strstr(lfn, "symbols");
-        if (fl > sl && !_stricmp(fn + fl - sl, suffix) && (!need || strstr(fn, need)) && !junk) {
+        bool mod = need && !strcmp(need, "*mod*");
+        if (fl > sl && !_stricmp(fn + fl - sl, suffix) && (mod ? ModZip(lfn) : (!need || strstr(fn, need))) && !junk) {
             MultiByteToWideChar(CP_UTF8, 0, u, -1, url, 1024); MultiByteToWideChar(CP_UTF8, 0, fn, -1, name, MAX_PATH);
             for (wchar_t *c = name; *c; c++) if (*c == L'%') *c = L'_';
             ok = true; break;
@@ -159,6 +172,7 @@ static bool GitHubAssetPage(const char *repo, const char *need, const char *suff
 {
     wchar_t u[512]; _snwprintf(u, 511, L"https://github.com/%hs/releases/latest", repo); u[511] = 0;
     char *html = NULL; if (!HttpGet(u, NULL, &html, NULL, true) || !html) return false;
+    g_ghReached = true;
     char *ea = strstr(html, "releases/expanded_assets/"); char tag[128] = "";
     if (ea) { ea += 25; size_t i = 0; while (ea[i] && ea[i] != '"' && ea[i] != '?' && i < sizeof tag - 1) { tag[i] = ea[i]; i++; } tag[i] = 0; }
     free(html); if (!tag[0]) return false;
@@ -170,7 +184,9 @@ static bool GitHubAssetPage(const char *repo, const char *need, const char *suff
         const char *e = strchr(p, '"'); if (!e) break;
         char rel[600]; size_t L = (size_t)(e - st); if (L >= sizeof rel) L = sizeof rel - 1; memcpy(rel, st, L); rel[L] = 0;
         const char *fn = strrchr(rel, '/'); fn = fn ? fn + 1 : rel; size_t fl = strlen(fn), sl = strlen(suffix);
-        if (fl > sl && !_stricmp(fn + fl - sl, suffix) && (!need || strstr(fn, need))) {
+        char lfn[260]; size_t q = 0; for (; fn[q] && q < sizeof lfn - 1; q++) lfn[q] = (char)tolower((unsigned char)fn[q]); lfn[q] = 0;
+        bool mod = need && !strcmp(need, "*mod*");
+        if (fl > sl && !_stricmp(fn + fl - sl, suffix) && (mod ? ModZip(lfn) : (!need || strstr(fn, need)))) {
             wchar_t wr[600]; MultiByteToWideChar(CP_UTF8, 0, rel, -1, wr, 600);
             _snwprintf(url, 1023, L"https://github.com%s", wr); url[1023] = 0; MultiByteToWideChar(CP_UTF8, 0, fn, -1, name, MAX_PATH); ok = true; break;
         }
@@ -533,8 +549,9 @@ int wmain(int argc, wchar_t **argv)
     Out(C_HEAD, L"\nFNVVRMC (the VR mod)\n");
     {
         wchar_t url[1024], name[MAX_PATH], file[MAX_PATH];
-        bool have = GitHubAsset("LIME99902/Fallout-New-Vegas-VR", "-full", ".zip", url, name);
-        if (!have) { Out(C_DIM, L"   (the release list didn't come through - reading the release page instead)\n"); have = GitHubAssetPage("LIME99902/Fallout-New-Vegas-VR", "-full", ".zip", url, name); }
+        g_ghReached = false;
+        bool have = GitHubAsset("LIME99902/Fallout-New-Vegas-VR", "*mod*", ".zip", url, name);
+        if (!have) { Out(C_DIM, L"   (no download in the release list - reading the release page instead)\n"); have = GitHubAssetPage("LIME99902/Fallout-New-Vegas-VR", "*mod*", ".zip", url, name); }
         if (have) {
             Join(file, g_tmp, name); Out(C_NORM, L"   downloading %s from GitHub", name);
             wchar_t old[MAX_PATH], bak[MAX_PATH]; Join(old, g_game, L"Data\\NVSE\\Plugins\\FNVR.dll"); Join(bak, g_game, L"Data\\NVSE\\Plugins\\FNVR.dll.old");
@@ -545,7 +562,8 @@ int wmain(int argc, wchar_t **argv)
                 if (InstallArchive(file, false)) { if (hadIni) CopyFileW(iniKeep, ini, FALSE); Out(C_OK, L"   installed (%d files)%s\n", g_copied, hadIni ? L" - your settings were kept" : L""); }
                 else { Out(C_ERR, L"   install failed\n"); failed++; }
             } else { Out(C_ERR, L"   download failed\n"); failed++; }
-        } else { Out(C_ERR, L"   couldn't reach GitHub for the mod - check your internet and run setup again\n"); failed++; }
+        } else if (g_ghReached) { Out(C_ERR, L"   GitHub answered, but its newest releases have no FNVVRMC-<version>.zip to download - get it from the mod's GitHub release page by hand\n"); failed++; }
+        else { Out(C_ERR, L"   couldn't reach GitHub for the mod - check your internet (or a firewall / antivirus blocking FNVVRMC-Setup) and run setup again\n"); failed++; }
     }
     /* 4. SteamVR */
     Out(C_HEAD, L"\nSteamVR\n");

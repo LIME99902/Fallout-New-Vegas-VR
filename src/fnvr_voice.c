@@ -44,6 +44,7 @@ static void (*p_rec_free)(VoskRecognizer *);
 static const GUID kFloatFmt = { 0x00000003, 0x0000, 0x0010, { 0x80, 0x00, 0x00, 0xaa, 0x00, 0x38, 0x9b, 0x71 } };
 static CRITICAL_SECTION g_cs; static char *g_pendingGrm = NULL; static volatile LONG g_quit = 0;
 static HANDLE g_out;
+static void Out(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* (the compiler checks every message's values against it) */
 static void Out(const char *fmt, ...)
 {
     char b[2048]; va_list ap; va_start(ap, fmt); int n = vsnprintf(b, sizeof b - 2, fmt, ap); va_end(ap);

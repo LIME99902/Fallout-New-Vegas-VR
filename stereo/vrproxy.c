@@ -20,9 +20,25 @@
 
 static HANDLE g_shmMap, g_req, g_rsp, g_hostProc; static VrIpc *g_ipc; static CRITICAL_SECTION g_cs; static bool g_csInit, g_dead;
 static FILE *g_log; static float g_sharpen = 0.0f;   /* (sharpening of the eye pictures in the host, 0 off .. 1 strongest) */
+/* where the log goes: next to the game - or, for a game under Program Files (where Windows won't let it write, or hides what it
+   writes), Documents\My Games\FalloutNV, beside FNVR.log */
+static void LogDirFor(char *out, size_t n)
+{
+    char exe[MAX_PATH]; GetModuleFileNameA(NULL, exe, MAX_PATH); { char *s = strrchr(exe, '\\'); if (s) s[1] = 0; }
+    bool pf = false; for (const char *q = exe; *q && !pf; q++) pf = !_strnicmp(q, "\\Program Files", 14);
+    snprintf(out, n, "%s", exe);
+    if (!pf) return;
+    typedef HRESULT (WINAPI *GetFolderPathA_t)(HWND, int, HANDLE, DWORD, LPSTR);
+    HMODULE sh = LoadLibraryA("shell32.dll"); GetFolderPathA_t gf = sh ? (GetFolderPathA_t)GetProcAddress(sh, "SHGetFolderPathA") : NULL;
+    char d[MAX_PATH];
+    if (gf && SUCCEEDED(gf(NULL, 0x0005 /* CSIDL_PERSONAL */, NULL, 0, d)) && strlen(d) + 32 < sizeof d) {
+        strcat(d, "\\My Games\\FalloutNV\\"); CreateDirectoryA(d, NULL); snprintf(out, n, "%s", d); }
+}
+static void Log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* (the compiler checks every message's values against it) */
 static void Log(const char *fmt, ...)
 {
-    if (!g_log) { char p[MAX_PATH]; GetModuleFileNameA(NULL, p, MAX_PATH); char *s = strrchr(p, '\\'); if (s) s[1] = 0; strcat(p, "FNVR_Stereo.log"); g_log = fopen(p, "w"); if (!g_log) return; }
+    if (!g_log) { static bool tried = false; if (tried) return; tried = true;
+        char p[MAX_PATH]; LogDirFor(p, sizeof p); size_t L = strlen(p); snprintf(p + L, sizeof p - L, "FNVR_Stereo.log"); g_log = fopen(p, "w"); if (!g_log) return; }
     SYSTEMTIME t; GetLocalTime(&t); fprintf(g_log, "[%02d:%02d:%02d.%03d] ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
     va_list a; va_start(a, fmt); vfprintf(g_log, fmt, a); va_end(a); fputc('\n', g_log); fflush(g_log);
 }

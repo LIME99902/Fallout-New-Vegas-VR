@@ -33,11 +33,26 @@ static ID3D11Device *g_dev; static ID3D11DeviceContext *g_ctx;
 typedef struct { uint64_t h; ID3D11Texture2D *t; } Opened;
 static Opened g_open[96]; static int g_openN;   /* (the game's shared pictures, opened once each: eyes, HUD, Pip-Boy, the HUD parts' own panels) */
 
+static void Log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* (the compiler checks every message's values against it) */
 static void Log(const char *fmt, ...)
 {
     if (!g_log) return;
     SYSTEMTIME t; GetLocalTime(&t); fprintf(g_log, "[%02d:%02d:%02d.%03d] ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
     va_list a; va_start(a, fmt); vfprintf(g_log, fmt, a); va_end(a); fputc('\n', g_log); fflush(g_log);
+}
+/* where the log goes: next to the game - or, for a game under Program Files (where Windows won't let it write, or hides what it
+   writes), Documents\My Games\FalloutNV, beside FNVR.log */
+static void LogDirFor(char *out, size_t n)
+{
+    char exe[MAX_PATH]; GetModuleFileNameA(NULL, exe, MAX_PATH); { char *s = strrchr(exe, '\\'); if (s) s[1] = 0; }
+    bool pf = false; for (const char *q = exe; *q && !pf; q++) pf = !_strnicmp(q, "\\Program Files", 14);
+    snprintf(out, n, "%s", exe);
+    if (!pf) return;
+    typedef HRESULT (WINAPI *GetFolderPathA_t)(HWND, int, HANDLE, DWORD, LPSTR);
+    HMODULE sh = LoadLibraryA("shell32.dll"); GetFolderPathA_t gf = sh ? (GetFolderPathA_t)GetProcAddress(sh, "SHGetFolderPathA") : NULL;
+    char d[MAX_PATH];
+    if (gf && SUCCEEDED(gf(NULL, 0x0005 /* CSIDL_PERSONAL */, NULL, 0, d)) && strlen(d) + 32 < sizeof d) {
+        strcat(d, "\\My Games\\FalloutNV\\"); CreateDirectoryA(d, NULL); snprintf(out, n, "%s", d); }
 }
 static bool Dev_Make(void)
 {
@@ -299,7 +314,9 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE hp, LPSTR cmd, int show)
     (void)hi; (void)hp; (void)show;
     unsigned long pid = strtoul(cmd ? cmd : "0", NULL, 10);
     char dir[MAX_PATH]; GetModuleFileNameA(NULL, dir, MAX_PATH); { char *s = strrchr(dir, '\\'); if (s) s[1] = 0; }
-    { char lp[MAX_PATH]; snprintf(lp, sizeof lp, "%sFNVR-VRHost.log", dir); g_log = fopen(lp, "w"); }
+    { char lp[MAX_PATH], ld[MAX_PATH]; LogDirFor(ld, sizeof ld);   /* (next to this program; failing that, beside FNVR.log in Documents\\My Games\\FalloutNV) */
+      snprintf(lp, sizeof lp, "%sFNVR-VRHost.log", dir); g_log = fopen(lp, "w");
+      if (!g_log) { snprintf(lp, sizeof lp, "%sFNVR-VRHost.log", ld); g_log = fopen(lp, "w"); } }
     Log("FNVR VR host (64-bit) for game process %lu", pid);
     HANDLE game = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)pid);
     char n[96];

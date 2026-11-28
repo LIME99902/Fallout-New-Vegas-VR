@@ -24,6 +24,7 @@
 #include "../src/nvse_api.h"
 
 static FILE *g_log;
+static void Log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));   /* (the compiler checks every message's values against it) */
 static void Log(const char *fmt, ...)
 {
     if (!g_log) { char p[MAX_PATH]; GetModuleFileNameA(NULL, p, MAX_PATH); char *s = strrchr(p, '\\'); if (s) s[1] = 0; strcat(p, "FNVRStereo.log"); g_log = fopen(p, "w"); if (!g_log) return; }
