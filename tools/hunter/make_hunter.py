@@ -435,6 +435,12 @@ def set_glob(r, g, v):   # result script: set <global> to v (one digit), compile
     r.subs[k:k + 1] = [['SCHR', struct.pack('<IIIIHH', 0, 1, 11, 0, 0, 1)], ['SCDA', bytes.fromhex('15000700470100020020') + bytes([0x30 + v])],
                        ['SCTX', ('set %s to %d' % (g.edid(), v)).encode()], ['SCRO', fid(g.fid)]]
 set_glob(fd, g_start, 1)
+# (2.18.11) the question stays in his topics at the Fort until the quest is started - picking another answer first no longer loses it
+add_conds(fd, [cond(74, FORTSAID_ID, 0, op=0, val=1.0), cond(74, g_start.fid, 0, op=0, val=0.0)])
+for r_ in walk(dial_items):
+    if r_.typ == 'INFO' and r_.get('ANAM') == fid(NPC_ID) and any(x[0] == 'TCLT' and x[1] == fid(T_BYE) for x in r_.subs):
+        k_ = [i for i, x in enumerate(r_.subs) if x[0] == 'TCLT' and x[1] == fid(T_BYE)][0]
+        r_.subs.insert(k_, ['TCLT', fid(T_F_DOC)])
 
 # the supply report on his body
 _, notes = read_plugin(UP + 'FalloutNV.esm', want={'NOTE', 'NPC_'})

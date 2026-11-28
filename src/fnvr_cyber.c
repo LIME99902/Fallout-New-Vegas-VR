@@ -1181,11 +1181,11 @@ static void Cy_JudasTick(double now)
     static double next = 0; static void *s = NULL, *sDoc = NULL; static bool bad = false, docNear = false;
     if (bad || now < next) return;
     next = now + 500.0;
-    /* after Judas names Ulysses: Hunter has his say, then Judas fights (once Hunter's done talking, or 10 s if he never gets to) */
+    /* after Judas names Ulysses: Hunter has his say, then Judas fights (once Hunter's done talking, or 20 s if he never gets to) */
     static int fight = 0; static double fightAt = 0; static bool sawTalk = false; static void *sFight = NULL;
     bool talking = ((const volatile bool *)0x011F308F)[1009];
     if (fight == 2 && talking) sawTalk = true;
-    if (fight && !talking && (fight == 1 || sawTalk || now - fightAt > 10000.0)) {
+    if (fight && !talking && (fight == 1 || sawTalk || now - fightAt > 20000.0)) {
         if (!sFight) sFight = Cy_Compile("Begin Function { }\nif FNVVRMCJudasREF.GetDead == 0\nFNVVRMCJudasREF.StartCombat player\nendif\nEnd\n");
         if (sFight) Cy_CallNum(sFight, 0, 0, NULL);
         fight = 0; Log("Ripper on the Hill: Judas attacks (after naming Ulysses)"); UIMessage("Judas attacks!");
