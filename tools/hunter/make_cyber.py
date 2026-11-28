@@ -66,10 +66,19 @@ jp.set('EDID', z('FNVVRMCArmRocketJack')); jp.set('FULL', z("Jack's Favorite"))
 d = bytearray(jp.get('DATA')); fl, = struct.unpack_from('<H', d, 0); struct.pack_into('<H', d, 0, fl | 0x2); struct.pack_into('<I', d, 36, jx.fid); jp.set('DATA', bytes(d))
 projs.append(jp)
 
-top = [Grup(b'ENCH', 0, enchs), Grup(b'EXPL', 0, expls), Grup(b'PROJ', 0, projs)]
+# (2.18.5) Baptism by Fire - the perk for killing Joshua Graham after meeting him (FNVR.dll gives it and does what it says)
+def perk(edid, name, desc):
+    return Rec('PERK', new(), subs=[['EDID', z(edid)], ['FULL', z(name)], ['DESC', z(desc)],
+                                    ['ICON', z('interface\\icons\\pipboyimages\\perks\\perk_pyromaniac.dds')],
+                                    ['DATA', bytes([0, 1, 1, 0, 0])]])   # (not a trait, level 1, 1 rank, not pickable at level-up, shown)
+P_BAPTISM = perk('FNVVRMCPerkBaptismByFire', 'Baptism by Fire',
+    "The Burned Man is dead by your hand, and his fire is yours. Fire damage you deal heals you for 50% of it - flamers, "
+    "incinerators, the Shishkebab, thermal arm blades and Mech Arms, thermal rockets and Jack's Favorite. Each heal adds "
+    "+10% fire damage for 5 seconds (up to 10 stacks, +100%), and while it lasts your thermal chrome arms always set them on fire.")
+top = [Grup(b'ENCH', 0, enchs), Grup(b'EXPL', 0, expls), Grup(b'PROJ', 0, projs), Grup(b'PERK', 0, [P_BAPTISM])]
 def count(items): return sum(1 + (count(x.items) if isinstance(x, Grup) else 0) for x in items)
 hdr = Rec('TES4', 0, subs=[['HEDR', struct.pack('<fiI', 1.34, count(top), nid[0])], ['CNAM', z('FNVVRMC')],
-                           ['SNAM', z('FNVVRMC cyberware: arm launcher rockets and the effects of arm weapons.')],
+                           ['SNAM', z('FNVVRMC cyberware: arm launcher rockets, the effects of arm weapons, and the Baptism by Fire perk.')],
                            ['MAST', z('FalloutNV.esm')], ['DATA', bytes(8)]])
 open(OUT, 'wb').write(hdr.pack() + b''.join(g.pack() for g in top))
 print('wrote', OUT, count(top), 'records')

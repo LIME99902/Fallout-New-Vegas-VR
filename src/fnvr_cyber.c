@@ -212,6 +212,16 @@ static void Cy_HackOpen(void);                         /* the two-squeeze gestur
 static NVSESerializationInterface *g_ser = NULL;
 static int g_cyCapsShown = 0, g_cyCapShown = 36, g_cyEnd = 0, g_cyPlvShown = 1;
 static void Ce_Event(void *attacker, void *victim, bool kill);
+/* Baptism by Fire (FNVVRMC - Cyberware.esp's perk, for killing Joshua Graham after meeting him): fire damage you deal heals
+   you 50% of it; each heal +10% fire damage for 5 s (10 stacks max), and while that lasts thermal chrome arms always ignite */
+static bool g_cyBaptism = false; static int g_cyFireStacks = 0; static double g_cyFireUntil = 0, g_cyFireAt = 0;
+static float g_cyFireDealt = 0;   /* (fire damage from arm blows and their burns, not healed from yet) */
+static void *g_cyLaunchWeap = NULL, *g_cyLaserWeap = NULL;
+static bool Cy_FireHot(void) { return g_cyBaptism && g_cyFireStacks > 0 && QpcMs() < g_cyFireUntil; }
+static float Cy_FireMult(void) { return Cy_FireHot() ? 1.0f + 0.1f * (float)g_cyFireStacks : 1.0f; }
+static void *volatile g_cyFHit[32]; static volatile LONG g_cyFHitW = 0, g_cyFHitR = 0;     /* (whoever you hit - for Baptism by Fire) */
+static void *volatile g_cyPKill[16]; static volatile LONG g_cyPKillW = 0, g_cyPKillR = 0;  /* (whoever you killed - Joshua Graham?) */
+static bool g_cyHeart2 = false;   /* (Hunter's companion perk, Second Heart, held) */
 #define CY_PERK_END 10   /* Endurance needed for the chrome perks (any level) */                   /* (read on the game's thread, shown by the panel) */
 static void Cyber_Open(bool atDoc);
 
@@ -462,6 +472,7 @@ static void Cy_OnHit(void *thisObj, void *params)
     if (p && pl && p[1] == pl && p[0] && p[0] != pl) {
         InterlockedIncrement(&g_cyHits);
         if (g_cyShotW - g_cyShotR < 32) { g_cyShot[g_cyShotW & 31] = p[0]; InterlockedIncrement(&g_cyShotW); }   /* (who you hit - for Hunter's Vector) */
+        if (g_cyBaptism && g_cyFHitW - g_cyFHitR < 32) { g_cyFHit[g_cyFHitW & 31] = p[0]; InterlockedIncrement(&g_cyFHitW); }
     }
     else if (p && pl && p[1] && p[0] && p[1] != pl) Ce_Event(p[1], p[0], false);   /* (someone else's hit: a chromed enemy's?) */
 }
@@ -471,7 +482,8 @@ static void Cy_OnDeath(void *thisObj, void *params)
 {
     (void)thisObj; void **p = (void **)params; void *pl = GetPlayer();
     if (p && p[0] && p[0] != pl && g_cyDeadW - g_cyDeadR < 32) { g_cyDead[g_cyDeadW & 31] = p[0]; InterlockedIncrement(&g_cyDeadW); }
-    if (p && pl && p[1] == pl && p[0] && p[0] != pl) { InterlockedIncrement(&g_cyKills); InterlockedIncrement(&g_cyKillsL); }
+    if (p && pl && p[1] == pl && p[0] && p[0] != pl) { InterlockedIncrement(&g_cyKills); InterlockedIncrement(&g_cyKillsL);
+        if (g_cyPKillW - g_cyPKillR < 16) { g_cyPKill[g_cyPKillW & 15] = p[0]; InterlockedIncrement(&g_cyPKillW); } }
     else if (p && pl && p[1] && p[0] && p[1] != pl) Ce_Event(p[1], p[0], true);
 }
 static NVSEInterface *g_cyNvse = NULL;
@@ -851,14 +863,20 @@ static float Cy_ArmBlow(int h, char *ref, uint32_t id)
     if (g_cyThunderH[h] && ref && rand() % 100 < 20 && g_cyFxN < 16) { g_cyFxQ[g_cyFxN].ref = ref; g_cyFxQ[g_cyFxN].id = id; g_cyFxQ[g_cyFxN].fx = 6; g_cyFxN++; }   /* (Thunder Cannon: discharge) */
     if (g_cyQuickieH[h] && ref && rand() % 100 < 30 && g_cyFxN < 16) { g_cyFxQ[g_cyFxN].ref = ref; g_cyFxQ[g_cyFxN].id = id; g_cyFxQ[g_cyFxN].fx = 5; g_cyFxN++; }   /* (Quickie: the daemon goes in) */
     if (g_cyArmFxH[h] && ref && g_cyFxN < 16) { g_cyFxQ[g_cyFxN].ref = ref; g_cyFxQ[g_cyFxN].id = id; g_cyFxQ[g_cyFxN].fx = g_cyArmFxH[h]; g_cyFxN++; }
-    return g_cyArmDmg[h] * (1.0f + sk / 100.0f);
+    float dmg = g_cyArmDmg[h] * (1.0f + sk / 100.0f);
+    if (g_cyArmFxH[h] == 1 && g_cyBaptism && ref) {   /* Baptism by Fire: a thermal arm's blow is fire damage */
+        dmg *= Cy_FireMult();
+        g_cyFireDealt += dmg + 20.0f;   /* (the blow and the burn it sets: 4 a second for 5 s) */
+        if (Cy_FireHot() && g_cyFxN < 16) { g_cyFxQ[g_cyFxN].ref = ref; g_cyFxQ[g_cyFxN].id = id; g_cyFxQ[g_cyFxN].fx = 7; g_cyFxN++; }   /* (set on fire, every time) */
+    }
+    return dmg;
 }
 static void Cy_FxFlush(void)
 {
     static void *scr = NULL; static bool bad = false;
     if (g_cyFxN && !scr && !bad) {
         scr = Cy_Compile("ref rWho\nint iK\nBegin Function { rWho, iK }\nif iK == 1\nrWho.CastImmediateOnSelf FNVVRMCEnchThermal\nelseif iK == 2\nrWho.CastImmediateOnSelf FNVVRMCEnchElectric\n"
-                         "elseif iK == 3\nrWho.CastImmediateOnSelf FNVVRMCEnchToxic\nelseif iK == 4\nrWho.CastImmediateOnSelf FNVVRMCEnchBleed\nendif\nEnd\n");
+                         "elseif iK == 3\nrWho.CastImmediateOnSelf FNVVRMCEnchToxic\nelseif iK == 4\nrWho.CastImmediateOnSelf FNVVRMCEnchBleed\nelseif iK == 7\nrWho.CastImmediateOnSelf EnchIncendiaryGrenadeEffect\nendif\nEnd\n");
         bad = !scr; if (bad) Log("Cyberware: arm weapon effects need FNVVRMC - Cyberware.esp");
     }
     for (int i = 0; i < g_cyFxN; i++)
@@ -875,8 +893,8 @@ static void Cy_FxFlush(void)
             }
             if (g_cyFxQ[i].fx == 5) { Cy_QuickieProc(g_cyFxQ[i].ref, g_cyFxQ[i].id); g_scriptIntf->CallFunctionAlt(scr, GetPlayer(), 2, g_cyFxQ[i].ref, 2); continue; }
             g_scriptIntf->CallFunctionAlt(scr, GetPlayer(), 2, g_cyFxQ[i].ref, g_cyFxQ[i].fx);
-            static int l = 0; static const char *const nm[] = { "", "burning", "shocked", "poisoned", "bleeding" };
-            if (l++ < 20) Log("Cyberware: %08X %s (arm weapon)", g_cyFxQ[i].id, nm[g_cyFxQ[i].fx]);
+            static int l = 0; static const char *const nm[] = { "", "burning", "shocked", "poisoned", "bleeding", "", "", "set on fire (Baptism by Fire)" };
+            if (l++ < 20 && g_cyFxQ[i].fx >= 0 && g_cyFxQ[i].fx <= 7) Log("Cyberware: %08X %s (arm weapon)", g_cyFxQ[i].id, nm[g_cyFxQ[i].fx]);
         }
     g_cyFxN = 0;
 }
@@ -949,6 +967,7 @@ static void Cy_LaunchTick(void)
         }
         launcherW = LookupForm(0x00004340);   /* (WeapMissileLauncher: the rockets count as an explosive weapon of yours) */
         laserW = LookupForm(0x0009073B);      /* (WeapNVLaserRCW: Jack's Favorite's bolts) */
+        g_cyLaunchWeap = launcherW; g_cyLaserWeap = laserW;
         if (!ok) UIMessage("The arm launcher needs FNVVRMC - Cyberware.esp");
     }
     }
@@ -977,7 +996,7 @@ static void Cy_LaunchTick(void)
             if (jk[h].nextShot < now - 100.0) jk[h].nextShot = now;
             int shots = 0;
             while (now >= jk[h].nextShot && shots < 3) {
-                jk[h].nextShot += 50.0; shots++;
+                jk[h].nextShot += 50.0; shots++; g_cyFireAt = now;   /* (burning bolts: fire, for Baptism by Fire) */
                 float d[3]; bool fd = now - g_foreDirAt[h] < 150.0 && V3Len(g_foreDirW[h]) > 0.5f;
                 for (int i = 0; i < 3; i++) d[i] = fd ? g_foreDirW[h][i] : -g_handWR[h][i][2];
                 float dl = V3Len(d); if (dl < 0.5f) break; for (int i = 0; i < 3; i++) d[i] /= dl;
@@ -1014,6 +1033,7 @@ static void Cy_LaunchTick(void)
         void *r = o_ProjSpawn(proj[k], player, NULL, launcherW, pos[0], pos[1], pos[2], hh, pp, NULL, NULL, 0, 0, 0.0f, 0.0f, (uint32_t)(uintptr_t)cell);
         if (r) { int fo[4]; int nfo = BT_DirOffsets((char *)r, hh, pp, fo); BT_Add((char *)r, hh, pp, fo, nfo); }
         g_cyLn[h].rounds--; lastH = h; lastShot = now;
+        if (k == 1) g_cyFireAt = now;   /* (an incendiary rocket: its hits are fire, for Baptism by Fire) */
         if (g_cyLn[h].rounds <= 0 && !g_cyLn[h].refillAt) g_cyLn[h].refillAt = now + refillMs;
         if (g_vrSystem && g_handIdx[h] < FNVR_MAXDEV) g_vrSystem->TriggerHapticPulse(g_handIdx[h], 0, 3999);
         Log("Cyberware: %s arm launcher - %s rocket (%.0f damage), %d left%s", h ? "right" : "left", kn[k], dmg, g_cyLn[h].rounds,
@@ -1107,6 +1127,121 @@ static void Cy_AddonCheck(void)
     }
     g_cyOn = g_cyOnIni && g_cyAddon;
     Log("Cyberware add-on (FNVVRMC - Cyberware.esp): %s - cyberware %s", g_cyAddon ? "loaded" : "not loaded", g_cyOn ? "ON" : "off");
+}
+/* ---- Hunter as your companion (FNVVRMC - Hunter.esp) ----
+   Bring him 50 Legion ears: his answer sets FNVVRMCHunterMate to 3 - here the 50 ears go to him, he becomes your teammate
+   (his follow package runs while it's 1) and you get his perk, Second Heart. "Head back to the clinic" sets 2 (he walks
+   home, the perk goes), "Let's get back to work" 1 again. If he dies the perk goes too. */
+static int g_cyMate = 0;
+static void Cy_HunterMateTick(double now)
+{
+    static double next = 0; static void *s = NULL; static bool bad = false;
+    if (bad || now < next) return;
+    next = now + 1000.0;
+    if (!s) {
+        s = Cy_Compile("int iV\nint iR\nBegin Function { }\nset iV to FNVVRMCHunterMate\nset iR to 0\n"
+            "if iV == 3\nplayer.RemoveItem LegionEar 50\nset FNVVRMCHunterMate to 1\nset iV to 1\nset iR to 10\nendif\n"
+            "if FNVVRMCHunterREF.GetDead\nset iV to 0\nendif\n"
+            "if iV == 1\nif FNVVRMCHunterREF.GetPlayerTeammate == 0\nFNVVRMCHunterREF.SetPlayerTeammate 1\nFNVVRMCHunterREF.EvaluatePackage\nendif\n"
+            "if player.HasPerk FNVVRMCPerkSecondHeart == 0\nplayer.AddPerk FNVVRMCPerkSecondHeart\nendif\nset iR to iR + 100\n"
+            "else\nif FNVVRMCHunterREF.GetPlayerTeammate\nFNVVRMCHunterREF.SetPlayerTeammate 0\nFNVVRMCHunterREF.EvaluatePackage\nendif\n"
+            "if player.HasPerk FNVVRMCPerkSecondHeart\nplayer.RemovePerk FNVVRMCPerkSecondHeart\nendif\nendif\n"
+            "set iR to iR + iV\nSetFunctionValue iR\nEnd\n");
+        if (!s) { bad = true; Log("Hunter companion: not available (FNVVRMC - Hunter.esp 2.18.5 or newer isn't loaded)"); return; }
+    }
+    double v = 0; if (!Cy_CallNum(s, 0, 0, &v)) return;
+    int r = (int)v, mate = r % 10;
+    if ((r / 10) % 10 == 1) { UIMessage("Hunter has joined you - Second Heart"); Cy_Buzz(2500); Log("Hunter companion: 50 Legion ears handed over - Hunter joined you (Second Heart)"); }
+    else if (mate != g_cyMate) Log("Hunter companion: %s", mate == 1 ? "with you" : mate == 2 ? "waiting at the clinic" : "not with you");
+    if (mate != g_cyMate && g_cyMate == 1 && mate == 2) UIMessage("Hunter is heading back to the clinic");
+    g_cyMate = mate; g_cyHeart2 = r >= 100;
+}
+/* Second Heart: your health runs out - back to full and Chrome Overload; once a (game) day */
+static void Cy_SecondHeartTick(double now)
+{
+    static double next = 0; static void *day = NULL; static bool said = false;
+    if (!g_cyHeart2 || now < next) return;
+    next = now + 50.0;
+    double f = Cy_HealthFrac();
+    if (!(f > 0.0 && f < 0.10)) { if (f >= 0.25) said = false; return; }
+    if (!day) day = Cy_Compile("int iD\nBegin Function { }\nset iD to GameDaysPassed\nif iD > FNVVRMCHunterHeartDay\nset FNVVRMCHunterHeartDay to iD\nSetFunctionValue 1\nendif\nEnd\n");
+    double ok = 0; if (!day || !Cy_CallNum(day, 0, 0, &ok)) return;
+    if (ok < 0.5) { if (!said) { said = true; Log("Second Heart: already used today"); } return; }
+    Cy_HealFull();
+    if (!g_cyCO) Cy_CoStart(); else g_cyCOEnd = now + 20000.0;
+    UIMessage("SECOND HEART - back from the brink"); Cy_Buzz(3999);
+    Log("Second Heart: health ran out (%.0f%%) - back to full, Chrome Overload; next one tomorrow", f * 100.0);
+}
+static bool Cy_IsFireWeapon(char *w)
+{
+    if (!w || IsBadReadPtr(w, 0x40)) return false;
+    const char *n = *(const char **)(w + 0x34); if (!n || IsBadStringPtrA(n, 64)) return false;
+    static const char *const fire[] = { "flame", "flamer", "incinerat", "shishkebab", "fire", "burn", "inferno", "flare", "pyro", "napalm", "incendiar", "hellfire", NULL };
+    for (int i = 0; fire[i]; i++) if (Ce_NameHas(n, fire[i])) return true;
+    return false;
+}
+/* Baptism by Fire: given for killing Joshua Graham once you've met him; fire damage heals you */
+static void Cy_FireTick(double now)
+{
+    static double nextLook = 0; static void *sHas = NULL, *sDmg = NULL, *sWpn = NULL, *sHurt = NULL, *sHeal = NULL; static bool hasBad = false, hitBad = false;
+    if (now > nextLook && !hasBad) {
+        nextLook = now + 2000.0;
+        if (!sHas) { sHas = Cy_Compile("int iV\nBegin Function { }\nset iV to player.HasPerk FNVVRMCPerkBaptismByFire\nSetFunctionValue iV\nEnd\n");
+            if (!sHas) { hasBad = true; Log("Baptism by Fire: not available (needs FNVVRMC - Cyberware.esp 2.18.5 or newer)"); } }
+        double v = 0; bool was = g_cyBaptism;
+        if (sHas && Cy_CallNum(sHas, 0, 0, &v)) g_cyBaptism = v > 0.5;
+        if (g_cyBaptism != was) Log("Baptism by Fire: %s", g_cyBaptism ? "yours" : "gone");
+    }
+    while (g_cyPKillR != g_cyPKillW) {   /* Joshua Graham, killed by you - met first? */
+        char *r = (char *)g_cyPKill[g_cyPKillR & 15]; InterlockedIncrement(&g_cyPKillR);
+        if (hasBad || g_cyBaptism || !r || IsBadReadPtr(r, 0x40) || *(uint8_t *)(r + 4) != 0x3B || _stricmp(Cy_RefName(r), "Joshua Graham")) continue;
+        static void *sMet = NULL; if (!sMet) sMet = Cy_Compile("ref rV\nint iV\nBegin Function { rV }\nset iV to rV.GetTalkedToPC\nif iV\nplayer.AddPerk FNVVRMCPerkBaptismByFire\nendif\nSetFunctionValue iV\nEnd\n");
+        double met = 0;
+        if (!sMet) {   /* (the game wouldn't take the met-him check: the perk anyway) */
+            static void *sAdd = NULL; if (!sAdd) sAdd = Cy_Compile("Begin Function { }\nplayer.AddPerk FNVVRMCPerkBaptismByFire\nEnd\n");
+            if (!sAdd || !Cy_CallNum(sAdd, 0, 0, NULL)) continue;
+            Log("Baptism by Fire: couldn't check whether you'd met him - given anyway"); met = 1;
+        }
+        else if (!Ce_Call(sMet, r, 1, 0, &met)) continue;
+        if (met > 0.5) { g_cyBaptism = true; UIMessage("Perk: Baptism by Fire"); Cy_Buzz(3999); Log("Baptism by Fire: you killed Joshua Graham - the perk is yours"); }
+        else Log("Baptism by Fire: Joshua Graham killed without meeting him first - no perk");
+    }
+    if (g_cyFireUntil > 0 && now >= g_cyFireUntil) { g_cyFireStacks = 0; g_cyFireUntil = 0; }
+    if (!g_cyBaptism) { g_cyFHitR = g_cyFHitW; g_cyFireDealt = 0; return; }
+    if (!sDmg && !hitBad) {
+        sDmg = Cy_Compile("ref rT\nfloat fV\nBegin Function { rT }\nset fV to rT.GetHitHealthDamage\nSetFunctionValue fV\nEnd\n");
+        sWpn = Cy_Compile("ref rT\nref rW\nBegin Function { rT }\nset rW to rT.GetHitWeapon\nSetFunctionValue rW\nEnd\n");
+        sHurt = Cy_Compile("ref rT\nint iV\nBegin Function { rT, iV }\nif rT.GetDead == 0\nrT.DamageAV Health iV\nendif\nEnd\n");
+        hitBad = !sDmg;
+        Log("Baptism by Fire: fire hits %s", hitBad ? "can't be measured (JIP LN's GetHitHealthDamage missing) - only thermal chrome heals" : "measured");
+    }
+    while (g_cyFHitR != g_cyFHitW) {   /* your hits: fire ones heal you (and hit harder while the stacks last) */
+        char *r = (char *)g_cyFHit[g_cyFHitR & 31]; InterlockedIncrement(&g_cyFHitR);
+        if (hitBad || !r || IsBadReadPtr(r, 0x40) || LookupForm(*(uint32_t *)(r + 0x0C)) != (void *)r) continue;
+        char *w = NULL;
+        if (sWpn && g_scriptIntf && g_scriptIntf->CallFunction) {
+            typedef bool (*CallFn_t)(void *, void *, void *, void *, uint8_t, ...);
+            struct { union { double num; void *form; } u; uint8_t type; uint8_t pad[23]; } res; memset(&res, 0, sizeof res);
+            if (((CallFn_t)g_scriptIntf->CallFunction)(sWpn, GetPlayer(), NULL, &res, 1, r) && res.type == 2) w = (char *)res.u.form;
+        }
+        bool launcher = !w || (void *)w == g_cyLaunchWeap || (void *)w == g_cyLaserWeap;
+        bool fire = Cy_IsFireWeapon(w ? w : (char *)PlayerWeaponForm()) || (launcher && now - g_cyFireAt < 2500.0);
+        if (!fire) continue;
+        double d = 0; if (!Ce_Call(sDmg, r, 1, 0, &d) || !(d > 0.0) || d > 100000.0) continue;
+        float m = Cy_FireMult(), extra = (float)d * (m - 1.0f);
+        if (extra >= 1.0f && sHurt) Ce_Call(sHurt, r, 2, (int)lroundf(extra), NULL);
+        g_cyFireDealt += (float)d + extra;
+    }
+    if (g_cyFireDealt >= 1.0f) {
+        if (!sHeal) sHeal = Cy_Compile("int iV\nBegin Function { iV }\nplayer.RestoreAV Health iV\nEnd\n");
+        int heal = (int)lroundf(g_cyFireDealt * 0.5f); if (heal < 1) heal = 1;
+        if (sHeal) Cy_CallNum(sHeal, 1, heal, NULL);
+        int st0 = g_cyFireStacks;
+        g_cyFireStacks = g_cyFireStacks < 10 ? g_cyFireStacks + 1 : 10; g_cyFireUntil = now + 5000.0;
+        if (g_cyFireStacks != st0) { char msg[64]; snprintf(msg, sizeof msg, "Baptism by Fire x%d (+%d%% fire)", g_cyFireStacks, g_cyFireStacks * 10); Cy_Note(msg); }
+        static int l = 0; if (l++ < 30) Log("Baptism by Fire: %.0f fire damage - healed %d, %d stack%s", g_cyFireDealt, heal, g_cyFireStacks, g_cyFireStacks == 1 ? "" : "s");
+        g_cyFireDealt = 0;
+    }
 }
 static void Cy_Tick(void)
 {
@@ -1286,6 +1421,9 @@ static void Cy_Tick(void)
     double now = QpcMs();
     g_cyPlayerLvl = g_cyPlvShown;
     Ce_Tick(now);
+    Cy_HunterMateTick(now);
+    Cy_SecondHeartTick(now);
+    Cy_FireTick(now);
     if (g_cyActivate) { g_cyActivate = false; Cy_AbilityStart(); }
     if (g_cyAbil && now > g_cyAbilEnd) { Cy_AbilityStop("time up"); Cy_Buzz(1500); }
     if (g_cyAbil == CYS_SLOWMO && ((const volatile bool *)0x011F308F)[1056]) Cy_AbilityStop("VATS");   /* (VATS runs time itself) */

@@ -354,8 +354,43 @@ fi = info("Fiends. Chromed-up junkies with a death wish. 50 caps a Fiend ear, an
 add_conds(fi, [cond(47, FEAR_ID, 0, op=0x60, val=1.0, runon=1)])
 dial_items += [topic(T_FIEND, 'FNVVRMCHunterTopicFiendEars', "I've got some Fiend ears for you."), Grup(T_FIEND, 7, [fi])]
 
+# (2.18.5) Hunter as a companion: bring him 50 Legion ears. FNVVRMCHunterMate: 0 not yet, 3 just agreed (FNVR.dll takes the
+# 50 ears, makes him your teammate and gives you his perk, then sets 1), 1 following you, 2 waiting at the clinic
+MATE_ID = new(); HEARTDAY_ID = new()
+mateg = Rec('GLOB', MATE_ID, subs=[['EDID', z('FNVVRMCHunterMate')], ['FNAM', b's'], ['FLTV', f32(0.0)]])
+heartg = Rec('GLOB', HEARTDAY_ID, subs=[['EDID', z('FNVVRMCHunterHeartDay')], ['FNAM', b'f'], ['FLTV', f32(-1.0)]])
+PERK2_ID = new()
+perk2 = Rec('PERK', PERK2_ID, subs=[['EDID', z('FNVVRMCPerkSecondHeart')], ['FULL', z('Second Heart')],
+    ['DESC', z("With Hunter at your side: when your health runs out, a second heart kicks in - you're back to full health and "
+               "go into Chrome Overload. Once a day.")],
+    ['ICON', z('interface\\icons\\pipboyimages\\perks\\perk_lifegiver.dds')], ['DATA', bytes([0, 1, 1, 0, 0])]])
+_, packs = read_plugin(UP + 'FalloutNV.esm', want={'PACK'})
+fol = [r for r in walk(packs) if r.edid() == 'DefaultFollowPlayerClose'][0].copy()
+FOLLOW_ID = new(); fol.fid = FOLLOW_ID; fol.set('EDID', z('FNVVRMCHunterFollow'))
+fol.subs.insert([k for k, x in enumerate(fol.subs) if x[0] == 'PTDT'][0] + 1, cond(74, MATE_ID, 0, op=0, val=1.0))   # (only while he's with you)
+first_pk = [k for k, x in enumerate(npc.subs) if x[0] == 'PKID'][0]
+npc.subs.insert(first_pk, ['PKID', fid(FOLLOW_ID)])   # (first in his list: it wins while it applies)
+
+def set_mate(r, v):   # result script: set FNVVRMCHunterMate to v (one digit; compiled the way the game compiles it)
+    k = [i for i, x in enumerate(r.subs) if x[0] == 'SCHR'][0]   # (the begin script's header, before NEXT)
+    r.subs[k:k + 1] = [['SCHR', struct.pack('<IIIIHH', 0, 1, 11, 0, 0, 1)], ['SCDA', bytes.fromhex('15000700470100020020') + bytes([0x30 + v])],
+                       ['SCTX', ('set FNVVRMCHunterMate to %d' % v).encode()], ['SCRO', fid(MATE_ID)]]
+T_JOIN, T_WAIT, T_REJOIN = new(), new(), new()
+JOIN_PROMPT = "[Give 50 Legion ears] I'm clearing the Legion out of the Mojave. Want in?"
+ji = info("You're serious about getting that filth out of the Mojave, huh. It's enough to make me want to come back from retirement "
+          "and give you a helping hand. What can stop two chromed out chooms anyway?", prompt=JOIN_PROMPT, choices=ALL)
+add_conds(ji, [cond(47, LEGION_EAR, 0, op=0x60, val=50.0, runon=1), cond(74, MATE_ID, 0, op=0, val=0.0)])
+set_mate(ji, 3)
+wi = info("Alright. I'll head back to the clinic. You know where to find me, choom.", prompt="Head back to the clinic for now.", choices=ALL)
+add_conds(wi, [cond(74, MATE_ID, 0, op=0, val=1.0)]); set_mate(wi, 2)
+ri = info("Back in action. Lead the way.", prompt="Let's get back to work.", choices=ALL)
+add_conds(ri, [cond(74, MATE_ID, 0, op=0, val=2.0)]); set_mate(ri, 1)
+dial_items += [topic(T_JOIN, 'FNVVRMCHunterTopicJoin', JOIN_PROMPT), Grup(T_JOIN, 7, [ji]),
+               topic(T_WAIT, 'FNVVRMCHunterTopicWait', "Head back to the clinic for now."), Grup(T_WAIT, 7, [wi]),
+               topic(T_REJOIN, 'FNVVRMCHunterTopicRejoin', "Let's get back to work."), Grup(T_REJOIN, 7, [ri])]
+
 # every answer offers the full list of his topics (each only shows when its conditions are met); Goodbye stays last
-TOPICS = [T_CHROME, T_OPEN, T_BURNED, T_NCR, T_LEGION, T_EARS, T_CLEAR, T_FIEND, T_GRAHAM, T_CAESAR, T_BYE]
+TOPICS = [T_CHROME, T_OPEN, T_BURNED, T_NCR, T_LEGION, T_EARS, T_CLEAR, T_FIEND, T_GRAHAM, T_CAESAR, T_JOIN, T_WAIT, T_REJOIN, T_BYE]
 for r in walk(dial_items):
     if r.typ == 'INFO' and any(x[0] == 'TCLT' for x in r.subs):
         first = [k for k, x in enumerate(r.subs) if x[0] == 'TCLT'][0]
@@ -365,7 +400,7 @@ for r in walk(dial_items):
 
 # ---------------------------------------------------------------- write
 top = [
-    Grup(b'GLOB', 0, [glob]),
+    Grup(b'GLOB', 0, [glob, mateg, heartg]),
     Grup(b'ENCH', 0, [ench]),
     Grup(b'ARMO', 0, [arm, hlm]),
     Grup(b'WEAP', 0, [vec]),
@@ -376,6 +411,8 @@ top = [
     Grup(b'NPC_', 0, [npc]),
     Grup(b'CREA', 0, [boba]),
     cell_grp,
+    Grup(b'PERK', 0, [perk2]),
+    Grup(b'PACK', 0, [fol]),
     Grup(b'QUST', 0, [qst]),
     Grup(b'DIAL', 0, dial_items),
 ]
