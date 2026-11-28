@@ -222,6 +222,7 @@ static float Cy_FireMult(void) { return Cy_FireHot() ? 1.0f + 0.1f * (float)g_cy
 static void *volatile g_cyFHit[32]; static volatile LONG g_cyFHitW = 0, g_cyFHitR = 0;     /* (whoever you hit - for Baptism by Fire) */
 static void *volatile g_cyPKill[16]; static volatile LONG g_cyPKillW = 0, g_cyPKillR = 0;  /* (whoever you killed - Joshua Graham?) */
 static bool g_cyHeart2 = false;   /* (Hunter's companion perk, Second Heart, held) */
+static int g_cyGen = 0;   /* (bumped each time a game is loaded or left: per-game state starts over) */
 static bool g_cyHunterDisc = false, g_cyDocHunter = false;   /* (half price on Hunter's chrome; the ripperdoc open is Hunter's) */
 #define Cy_Price(c) (g_cyHunterDisc && g_cyDocHunter ? (c)->price / 2 : (c)->price)
 #define CY_PERK_END 10   /* Endurance needed for the chrome perks (any level) */                   /* (read on the game's thread, shown by the panel) */
@@ -1159,6 +1160,7 @@ static void Cy_HunterMateTick(double now)
     g_cyMate = mate; g_cyHeart2 = r >= 100;
     /* the first time you reach the Fort (Fortification Hill's camp) with him: he has something to say about Caesar */
     static void *f = NULL; static bool fBad = false, fDone = false;
+    static int fGen = -1; if (fGen != g_cyGen) { fGen = g_cyGen; fDone = false; }   /* (another game: its own Fort visit) */
     bool menu = ((const volatile bool *)0x011F308F)[1009] || ((const volatile bool *)0x011F308F)[1056];
     if (mate == 1 && !fBad && !fDone && !menu && g_inGameplay) {
         if (!f) { f = Cy_Compile("int iV\nBegin Function { }\nset iV to 0\nif FNVVRMCHunterFortSaid\nset iV to 2\n"
@@ -1183,6 +1185,7 @@ static void Cy_JudasTick(double now)
     next = now + 500.0;
     /* after Judas names Ulysses: Hunter has his say, then Judas fights (once Hunter's done talking, or 20 s if he never gets to) */
     static int fight = 0; static double fightAt = 0; static bool sawTalk = false; static void *sFight = NULL;
+    static int jGen = -1; if (jGen != g_cyGen) { jGen = g_cyGen; fight = 0; docNear = false; }   /* (a fight waiting from another game is dropped) */
     bool talking = ((const volatile bool *)0x011F308F)[1009];
     if (fight == 2 && talking) sawTalk = true;
     if (fight && !talking && (fight == 1 || sawTalk || now - fightAt > 20000.0)) {
@@ -1592,6 +1595,8 @@ static void Cy_Reset(const char *why)
     g_cyMantisN = 0; g_cyMantisStacks = 0; g_cyHkN = 0; g_cyRam = -1; g_cyHackOpen = false;
     if (g_cyGsHave) { Cy_GsSet(0, 1.0f); Cy_GsSet(1, 1.0f); }
     g_cyN = 0; g_cyRevertN = 0; g_cyAbilReady = g_cyHeartReady = 0;
+    g_cyGen++; g_cyMate = 0; g_cyHeart2 = false; g_cyBaptism = false; g_cyHunterDisc = false; g_cyDocHunter = false;   /* (re-read from the new game) */
+    g_cyFireStacks = 0; g_cyFireUntil = 0; g_cyFireDealt = 0; g_cyFHitR = g_cyFHitW; g_cyPKillR = g_cyPKillW;
     Ce_Reset();
 }
 static void Cy_SaveCb(void *r)
