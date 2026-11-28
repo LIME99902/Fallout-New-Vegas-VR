@@ -5,7 +5,9 @@
    implants you can. Each one is decided the first time it's near you: whether it has chrome, how much, and which -
    picked to suit how it fights, read from its own skills: melee fighters (Veronica) get blades, hydraulics, knuckles
    and plating; shooters (Boone) get optics, smart-link palms, recoil dampers - and stealth implants when their Sneak is
-   high; non-fighters get brain and immune implants. Your companions always have some. Amounts are scaled by YOUR level - a few at the start,
+   high; non-fighters get brain and immune implants. Your companions' chrome grows with YOUR level: very little at levels
+   5-10, half their slots filled at 20, every slot at the level cap (Boone and Veronica start with a third); new implants go
+   in as you level up, and companions never go cyberpsycho. Everyone else's amounts are scaled by your level too - a few at the start,
    most enemies well chromed by the end of the game. Bosses (enemies well above your level) are always chromed and carry
    far more. Their stat implants go in with the game's own ModAV on them (so the game keeps them with the save), and
    what each enemy carries is written into FNVR's co-save so its abilities come back after loading.
@@ -40,6 +42,7 @@ typedef struct {
     bool psycho; double psychoEnd, psychoRetarget; int aggrPrev;
     bool off; double offUntil;               /* (a Cyberware Malfunction quickhack: its chrome shut off) */
     bool ambiChecked;                        /* (Hunter: always an Ambidex Coprocessor - his two Vectors) */
+    uint8_t mateLvl;                         /* (a companion: the level of yours its chrome was last topped up for) */
     bool ambi; char *dualModel, *dualParent, *dualProj; void *dualWeap; int dualType; bool dualOn;   /* (dual-wielding: the left-hand copy) */
 } CEnemy;
 typedef struct {                             /* (as kept in the co-save) */
@@ -189,21 +192,50 @@ static int Ce_Build(char *ref, const char **label)
     if (snk >= gun - 10) { *label = "sneaky shooter"; return CK_GUN | CK_STEALTH; }
     *label = "shooter"; return CK_GUN | CK_TOUGH;
 }
-/* the first time near you: does this one have chrome, and what */
-static void Ce_Decide(char *ref)
+/* a name with this in it, any case */
+static bool Ce_NameHas(const char *nm, const char *part)
 {
-    uint32_t id = *(uint32_t *)(ref + 0x0C);
-    Ce_MarkDecided(id);
-    int plv = g_cyPlayerLvl > 0 ? g_cyPlayerLvl : 1, lvl = (int)Ce_Num(1, ref); if (lvl < 1) lvl = 1;
-    bool named = Ce_IsNamedBoss(Cy_RefName(ref)), mate = Ce_Num(5, ref) > 0.5;
-    bool boss = named || lvl >= plv + 5 || (plv >= 8 && lvl * 10 >= plv * 13);
-    int chance = boss || mate ? 100 : (int)fminf(90.0f, 15.0f + plv * 2.5f);
-    if (rand() % 100 >= chance || g_ceN >= CE_MAX) return;
-    int want = named ? CE_MAXIMP : boss ? 3 + plv / 4 : mate ? 2 + plv / 6 : 1 + plv / 7 + rand() % 2;
+    size_t n = strlen(part); if (!nm) return false;
+    for (; *nm; nm++) if (!_strnicmp(nm, part, n)) return true;
+    return false;
+}
+/* cyber dogs (Rex, Roxie, the cyberdogs): creatures, but chromed - quickhacks work on them */
+static bool Ce_IsCyberDog(char *r)
+{
+    if (!r || IsBadReadPtr(r, 0x40) || *(uint8_t *)(r + 4) != 0x3C) return false;
+    const char *nm = Cy_RefName(r);
+    return Ce_NameHas(nm, "cyber") || !_stricmp(nm, "Rex") || !_stricmp(nm, "Roxie");
+}
+/* the game's level cap (30, +5 for each DLC: 50 with all of them) */
+static int Ce_MaxLevel(void)
+{
+    static int v = 0; static bool tried = false;
+    if (!tried && GetPlayer()) { tried = true;
+        void *s = Cy_Compile("ref rW\nint iV\nBegin Function { rW }\nset iV to GetNumericGameSetting \"iMaxCharacterLevel\"\nSetFunctionValue iV\nEnd\n");
+        double d = 0; if (s && Ce_Call(s, (char *)GetPlayer(), 1, 0, &d)) v = (int)d;
+        Log("Chromed companions: level cap %d%s", v > 0 ? v : 50, v > 0 ? "" : " (assumed)"); }
+    return v >= 21 && v <= 255 ? v : 50;
+}
+/* how much of a companion's chrome is in, by your level: very little at 5-10, half at 20, all of it at the level cap.
+   Boone and Veronica come already chromed (a third of it from the start). */
+static float Ce_MateFrac(const char *nm, int plv)
+{
+    int mx = Ce_MaxLevel();
+    static const float L[4] = { 1, 5, 10, 20 }, F[4] = { 0.03f, 0.05f, 0.10f, 0.50f };
+    float f;
+    if (plv >= mx) f = 1.0f;
+    else if (plv >= 20) f = 0.5f + 0.5f * (plv - 20) / (float)(mx - 20);
+    else { int k = 0; while (k < 2 && plv > L[k + 1]) k++; f = F[k] + (F[k + 1] - F[k]) * (plv - L[k]) / (L[k + 1] - L[k]); if (plv <= 1) f = F[0]; }
+    if (Ce_NameHas(nm, "Boone") || Ce_NameHas(nm, "Veronica")) f = fmaxf(f, 0.33f);
+    return f > 1.0f ? 1.0f : f;
+}
+#define CEA_NAMED 1
+#define CEA_HUNTER 2
+/* more implants in (up to 'want' in all), the ones that suit how it fights first; on top of what it has already.
+   apply false: only counted (how many would fit) */
+static void Ce_AddImps(CEnemy *e, char *ref, int kind, int want, int flags, bool apply)
+{
     if (want > CE_MAXIMP) want = CE_MAXIMP;
-    const char *style = "any"; int kind = Ce_Build(ref, &style);
-    CEnemy *e = &g_ce[g_ceN]; memset(e, 0, sizeof *e);
-    e->refID = id; e->boss = boss; e->cap = 16 + 20 + lvl;
     int order[CY_NCAT]; for (int i = 0; i < CY_NCAT; i++) order[i] = i;
     for (int i = CY_NCAT - 1; i > 0; i--) { int j = rand() % (i + 1), t = order[i]; order[i] = order[j]; order[j] = t; }
     {   /* the ones that suit how it fights first (its main style before general toughness), the rest after */
@@ -211,11 +243,13 @@ static void Ce_Decide(char *ref)
         for (int i = 0; i < CY_NCAT; i++) { int k = Ce_Kind(g_cyCat[i].id), m = k & kind; score[i] = (m & ~CK_TOUGH) ? 2 : m ? 1 : 0; }
         for (int i = 1; i < CY_NCAT; i++) { int v = order[i], j = i - 1; while (j >= 0 && score[order[j]] < score[v]) { order[j + 1] = order[j]; j--; } order[j + 1] = v; }
     }
-    if (named) for (int i = 0; i < CY_NCAT; i++) if (g_cyCat[order[i]].special == CYS_HEART) { int t = order[0]; order[0] = order[i]; order[i] = t; break; }   /* (always a Backup Heart) */
-    if (named && !strcmp(Cy_RefName(ref), "Hunter")) for (int i = 0; i < CY_NCAT; i++) if (!strcmp(g_cyCat[order[i]].id, "cortex_ambidex")) { int t = order[1]; order[1] = order[i]; order[i] = t; break; }   /* (and Hunter his Ambidex Coprocessor) */
-    int used[CY_NSLOT] = { 0 }; bool blade = false;
+    if (flags & CEA_NAMED) for (int i = 0; i < CY_NCAT; i++) if (g_cyCat[order[i]].special == CYS_HEART) { int t = order[0]; order[0] = order[i]; order[i] = t; break; }   /* (always a Backup Heart) */
+    if (flags & CEA_HUNTER) for (int i = 0; i < CY_NCAT; i++) if (!strcmp(g_cyCat[order[i]].id, "cortex_ambidex")) { int t = order[1]; order[1] = order[i]; order[i] = t; break; }   /* (and Hunter his Ambidex Coprocessor) */
+    int used[CY_NSLOT] = { 0 }; bool blade = false, have[CY_NCAT] = { false };
+    for (int k = 0; k < e->nImp; k++) { const CyImpl *c = &g_cyCat[e->imp[k]]; used[c->slot]++; have[e->imp[k]] = true; if (Cy_ArmSide(c->id) == 2) blade = true; }
     for (int k = 0; k < CY_NCAT && e->nImp < want; k++) {
         const CyImpl *c = &g_cyCat[order[k]];
+        if (have[order[k]]) continue;
         if (c->special == CYS_DJUMP || c->special == CYS_NOFALL || c->special == CYS_HACK || c->special == CYS_DASH || c->special == CYS_RAM) continue;   /* (nothing for the AI to do with these) */
         if (Cy_ArmSide(c->id) == 0 || Cy_ArmSide(c->id) == 1) continue;   /* (enemies carry the paired arm weapons) */
         if (used[c->slot] >= g_cySlotMax[c->slot]) continue;
@@ -224,8 +258,64 @@ static void Ce_Decide(char *ref)
         e->imp[e->nImp++] = (int16_t)order[k]; e->load += c->load;
         if (c->slot == CY_CORE) e->core = c->special;
         if (!strcmp(c->id, "cortex_ambidex")) e->ambi = true;
-        for (int m = 0; m < CY_MAXMOD && c->mod[m].av; m++) Ce_ModAV(ref, c->mod[m].av, c->mod[m].amt);
+        if (apply && ref) {
+            if (e->off) continue;   /* (a Cyberware Malfunction on: its boost goes in when the chrome comes back) */
+            for (int m = 0; m < CY_MAXMOD && c->mod[m].av; m++) Ce_ModAV(ref, c->mod[m].av, c->mod[m].amt);
+        }
     }
+}
+static int Ce_FullCount(int kind)   /* how many implants a fully chromed character of this kind carries */
+{
+    static CEnemy t; memset(&t, 0, sizeof t);
+    Ce_AddImps(&t, NULL, kind, CE_MAXIMP, 0, false);
+    return t.nImp > 0 ? t.nImp : 1;
+}
+static int Ce_MateWant(char *ref, int kind, int plv)
+{
+    int full = Ce_FullCount(kind), w = (int)(Ce_MateFrac(Cy_RefName(ref), plv) * full + 0.5f);
+    return w < 1 ? 1 : w > full ? full : w;
+}
+static void Ce_ImpList(const CEnemy *e, char *list, size_t n)
+{
+    list[0] = 0;
+    for (int i = 0; i < e->nImp; i++) { strncat(list, g_cyCat[e->imp[i]].name, n - strlen(list) - 3); if (i + 1 < e->nImp) strncat(list, ", ", n - strlen(list) - 1); }
+}
+/* a companion's chrome grows with your level: more goes in as you level up (never taken out) */
+static void Ce_MateTopUp(CEnemy *e, char *ref, int plv)
+{
+    if (e->mateLvl == plv) return;
+    e->mateLvl = (uint8_t)(plv > 255 ? 255 : plv);
+    const char *style = "any"; int kind = Ce_Build(ref, &style);
+    int want = Ce_MateWant(ref, kind, plv), had = e->nImp;
+    if (want > had) {
+        Ce_AddImps(e, ref, kind, want, !strcmp(Cy_RefName(ref), "Hunter") ? CEA_HUNTER : 0, true);
+        if (e->nImp > had) {
+            char m[128]; snprintf(m, sizeof m, "%s got new chrome (%d implants)", Cy_RefName(ref), e->nImp); UIMessage(m);
+            char list[1200]; Ce_ImpList(e, list, sizeof list);
+            Log("Chromed companion: %s at your level %d - %d -> %d implants: %s", Cy_RefName(ref), plv, had, e->nImp, list);
+        }
+    }
+    if (e->cap < e->load) e->cap = e->load;   /* (your companions never go cyberpsycho) */
+    e->over = 0;
+}
+/* the first time near you: does this one have chrome, and what */
+static void Ce_Decide(char *ref)
+{
+    uint32_t id = *(uint32_t *)(ref + 0x0C);
+    Ce_MarkDecided(id);
+    int plv = g_cyPlayerLvl > 0 ? g_cyPlayerLvl : 1, lvl = (int)Ce_Num(1, ref); if (lvl < 1) lvl = 1;
+    bool named = Ce_IsNamedBoss(Cy_RefName(ref)), mate = Ce_Num(5, ref) > 0.5;
+    bool boss = !mate && (named || lvl >= plv + 5 || (plv >= 8 && lvl * 10 >= plv * 13));
+    int chance = boss || mate ? 100 : (int)fminf(90.0f, 15.0f + plv * 2.5f);
+    if (rand() % 100 >= chance || g_ceN >= CE_MAX) return;
+    const char *style = "any"; int kind = Ce_Build(ref, &style);
+    int want = mate ? Ce_MateWant(ref, kind, plv) : named ? CE_MAXIMP : boss ? 3 + plv / 4 : 1 + plv / 7 + rand() % 2;
+    if (want > CE_MAXIMP) want = CE_MAXIMP;
+    if (mate) named = false;   /* (a story character travelling with you: chromed by your level like your other companions) */
+    CEnemy *e = &g_ce[g_ceN]; memset(e, 0, sizeof *e);
+    e->refID = id; e->boss = boss; e->cap = 16 + 20 + lvl;
+    Ce_AddImps(e, ref, kind, want, (named ? CEA_NAMED : 0) | (named && !strcmp(Cy_RefName(ref), "Hunter") ? CEA_HUNTER : 0), true);
+    if (mate) { e->mateLvl = (uint8_t)(plv > 255 ? 255 : plv); if (e->cap < e->load) e->cap = e->load; }
     if (named) {   /* maxed out: a full borg's toughness, and too much chrome for any body */
         Ce_ModAV(ref, "DamageResist", 30);
         if (e->load <= e->cap) e->load = e->cap * 2;
@@ -233,7 +323,7 @@ static void Ce_Decide(char *ref)
     else if (boss && e->load <= e->cap && rand() % 100 < 50) e->load = e->cap + e->cap / 4;   /* (half the bosses are pushing it) */
     e->over = e->load > e->cap;
     g_ceN++;
-    char list[1200] = ""; for (int i = 0; i < e->nImp; i++) { strncat(list, g_cyCat[e->imp[i]].name, sizeof list - strlen(list) - 3); if (i + 1 < e->nImp) strncat(list, ", ", sizeof list - strlen(list) - 1); }
+    char list[1200]; Ce_ImpList(e, list, sizeof list);
     if (named && Ce_Num(4, ref) > 0.5) { char m[96]; snprintf(m, sizeof m, "%s is chromed to the limit", Cy_RefName(ref)); UIMessage(m); }
     Log("Chromed: %s (level %d, %s%s%s) - %d implants%s: %s", Cy_RefName(ref), lvl, style, named ? ", MAXED-OUT BOSS" : boss ? ", BOSS" : "", mate ? ", YOUR COMPANION" : "",
         e->nImp, e->over ? ", OVER CAPACITY" : "", list);
@@ -413,6 +503,7 @@ static void Ce_Tick(double now)
             if (!e && (scans & 3) == 0 && decided < 6 && Ce_Num(5, r) > 0.5) {   /* (met without chrome, now your companion: they get some) */
                 decided++; Ce_Decide(r); e = Ce_Find(id);
             }
+            if (e && (scans & 3) == 0 && e->mateLvl != g_cyPlayerLvl && Ce_Num(5, r) > 0.5) Ce_MateTopUp(e, r, g_cyPlayerLvl > 0 ? g_cyPlayerLvl : 1);   /* (your companion: more chrome as you level) */
             if (e && Ce_Num(4, r) > 0.5) e->seenAt = now;
         }
     }

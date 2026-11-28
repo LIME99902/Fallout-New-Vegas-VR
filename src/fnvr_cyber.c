@@ -593,6 +593,15 @@ static void Cy_RogueStart(char *ref)
     Ce_Call(sFx, ref, 1, 0, NULL);
     Ce_Call(g_cyStunScr, ref, 2, 1, NULL);
 }
+/* Cyberware Malfunction on a cyber dog (Rex, Roxie, the cyberdogs): its implants lock up - it can't move for the 5 s */
+static void Cy_DogMalfunction(char *ref, uint32_t id, double now)
+{
+    if (!g_cyStunScr) g_cyStunScr = Cy_Compile("ref rT\nint iOn\nBegin Function { rT, iOn }\nrT.SetRestrained iOn\nEnd\n");
+    int i; for (i = 0; i < g_cyHkN; i++) if (g_cyHk[i].id == id && g_cyHk[i].kind == 5) break;
+    if (i == g_cyHkN) { if (g_cyHkN >= 16) return; g_cyHk[i].ref = ref; g_cyHk[i].id = id; g_cyHk[i].kind = 5; g_cyHkN++; }
+    g_cyHk[i].until = now + CY_HACK_MS; g_cyHk[i].next = now;
+    Log("Cyberware Malfunction: cyber dog %s (%08X) locked up for 5 s", Cy_RefName(ref), id);
+}
 static void Cy_Note(const char *m) { if (g_gameOk) QueueUIMessage(m, 0, NULL, NULL, 1.0f, false); }   /* (a short one: the scan overlay keeps them coming) */
 static void Cy_HackTick(void)
 {
@@ -631,13 +640,17 @@ static void Cy_HackTick(void)
         if (rand() % 100 >= 2) continue;
         uint32_t id = *(uint32_t *)(r + 0x0C);
         if (LookupForm(id) != (void *)r || Ce_Num(2, r) > 0.5) continue;
-        if (*(BYTE *)(r + 0x04) == 0x3C) {   /* (creatures: robots only) */
+        bool dog = Ce_IsCyberDog(r);
+        if (*(BYTE *)(r + 0x04) == 0x3C && !dog) {   /* (creatures: robots and cyber dogs only) */
             static void *sK = NULL; if (!sK) sK = Cy_Compile("ref rT\nint iV\nBegin Function { rT }\nset iV to rT.GetCreatureType\nSetFunctionValue iV\nEnd\n");
             double kd = -1; Ce_Call(sK, r, 1, 0, &kd); if ((int)kd != 6) continue;
         }
         static const char *const vn[5] = { "Reboot Optics", "Weapon Glitch", "Cyberpsychosis", "Cyberware Malfunction", "Rogue AI" };
         int k = rand() % 5;
-        if (k == 3 && !Ce_ChromeOff(r, now + CY_HACK_MS)) k = rand() % 3;   /* (no chrome in them to shut off: one of the others) */
+        if (k == 1 && dog) k = 0;   /* (a dog has no weapon to glitch) */
+        if (k == 3 && dog) { Cy_DogMalfunction(r, id, now); k = -1; }   /* (a cyber dog's implants lock up: it drops for the 5 s) */
+        else if (k == 3 && !Ce_ChromeOff(r, now + CY_HACK_MS)) k = rand() % 3;   /* (no chrome in them to shut off: one of the others) */
+        if (k < 0) { char m[128]; snprintf(m, sizeof m, "Hunter's Vector: Cyberware Malfunction uploaded - %s", Cy_RefName(r)); UIMessage(m); continue; }
         if (!tried) {   /* (the quickhack scripts, if nothing else has needed them yet) */
             tried = true;
             sBlind = Cy_Compile("ref rT\nBegin Function { rT }\nrT.ModAV Perception -10\nrT.StopCombat\nEnd\n");
@@ -712,11 +725,14 @@ static void Cy_HackTick(void)
     if (g_cyRam < cost[k] - 0.01f) { char m[96]; snprintf(m, sizeof m, "Not enough RAM for %s (%d) - %d/%d", nm[k], cost[k], (int)g_cyRam, cap); Cy_Note(m); Cy_Buzz(300); return; }
     char *r = tgt; uint32_t id = tgtId;
     bool ok = true;
-    if (*(BYTE *)(r + 0x04) == 0x3C) {   /* (creatures: only robots can be hacked) */
+    bool dog = Ce_IsCyberDog(r);
+    if (*(BYTE *)(r + 0x04) == 0x3C && !dog) {   /* (creatures: only robots and cyber dogs can be hacked) */
         double kd = -1; Ce_Call(sKind, r, 1, 0, &kd);
-        if ((int)kd != 6) { Cy_Note("Quickhacks only work on people and robots"); Cy_Buzz(300); return; }
+        if ((int)kd != 6) { Cy_Note("Quickhacks only work on people, robots and cyber dogs"); Cy_Buzz(300); return; }
     }
-    if (k == 3) ok = Ce_ChromeOff(r, now + CY_HACK_MS);
+    if (k == 1 && dog) { Cy_Note("Weapon Glitch: a cyber dog has no weapon"); Cy_Buzz(300); return; }
+    if (k == 3 && dog) Cy_DogMalfunction(r, id, now);   /* (its implants lock up: it drops for the 5 s) */
+    else if (k == 3) ok = Ce_ChromeOff(r, now + CY_HACK_MS);
     if (!ok) { Cy_Note("No cyberware in them to shut off"); Cy_Buzz(300); return; }
     if (k == 4) Cy_RogueStart(r);
     else if (k != 3) {   /* (one hack of each kind per person: a new one starts it over) */
@@ -891,7 +907,7 @@ static void Cy_JackRogue(const float *o, const float *f)
     static void *sK = NULL, *sKind = NULL;
     if (!sK) sK = Cy_Compile("ref rT\nBegin Function { rT }\nrT.Kill player\nEnd\n");
     if (!sKind) sKind = Cy_Compile("ref rT\nint iV\nBegin Function { rT }\nset iV to rT.GetCreatureType\nSetFunctionValue iV\nEnd\n");
-    if (*(BYTE *)(best + 0x04) == 0x3C) { double kd = -1; Ce_Call(sKind, best, 1, 0, &kd); if ((int)kd != 6) return; }   /* (people and robots only) */
+    if (*(BYTE *)(best + 0x04) == 0x3C && !Ce_IsCyberDog(best)) { double kd = -1; Ce_Call(sKind, best, 1, 0, &kd); if ((int)kd != 6) return; }   /* (people, robots and cyber dogs only) */
     (void)sK; Cy_RogueStart(best);
     char m[96]; snprintf(m, sizeof m, "Jack's Favorite: ROGUE AI uploaded - %s", Cy_RefName(best)); UIMessage(m); Cy_Buzz(3999);
     Log("Jack's Favorite: Rogue AI on %s (%08X)", Cy_RefName(best), *(uint32_t *)(best + 0x0C));
