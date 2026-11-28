@@ -1076,14 +1076,35 @@ static void Cy_TileTexts(char *t, int depth, int *budget, char *out, size_t cap)
     char *node = *(char **)(t + 0x04);
     for (int k = 0; node && k < 300 && Rd(node, 12); k++, node = *(char **)node) Cy_TileTexts(*(char **)(node + 8), depth + 1, budget, out, cap);
 }
+/* is the Cyberware add-on in the load order? (once, at the first moment in game - the load order can't change after that) */
+static void Cy_AddonCheck(void)
+{
+    static bool done = false; if (done || !g_inGameplay || !GetPlayer()) return;
+    done = true;
+    void *scr = Cy_Compile("int i\nBegin Function { }\nset i to IsModLoaded \"FNVVRMC - Cyberware.esp\"\nSetFunctionValue i\nEnd\n");
+    double v = -1;
+    if (scr && Cy_CallNum(scr, 0, 0, &v) && v >= 0) g_cyAddon = v > 0.5;
+    else {   /* (the check couldn't run: is the file there and listed?) */
+        char dir[MAX_PATH], f[MAX_PATH]; GetModuleFileNameA(NULL, dir, MAX_PATH); DirOf(dir);
+        snprintf(f, sizeof f, "%sData\\FNVVRMC - Cyberware.esp", dir);
+        g_cyAddon = GetFileAttributesA(f) != INVALID_FILE_ATTRIBUTES;
+    }
+    g_cyOn = g_cyOnIni && g_cyAddon;
+    Log("Cyberware add-on (FNVVRMC - Cyberware.esp): %s - cyberware %s", g_cyAddon ? "loaded" : "not loaded", g_cyOn ? "ON" : "off");
+}
 static void Cy_Tick(void)
 {
+    Cy_AddonCheck();
     if (g_cyRevertN && g_inGameplay && GetPlayer()) {   /* (a save made while a boost was on: the boost is undone) */
         for (int i = 0; i < g_cyRevertN; i++) Cy_ModAV(g_cyRevert[i].av, -g_cyRevert[i].amt);
         Log("Cyberware: undid %d boosts that were on when that game was saved", g_cyRevertN);
         g_cyRevertN = 0;
     }
-    if (!g_cyOn) return;
+    if (!g_cyOn) {   /* (off, or no add-on: nothing of it acts on you) */
+        for (int h = 0; h < 2; h++) { g_cyMechHand[h] = false; g_cyArmDmg[h] = 0; g_cyArmKindH[h] = 0; g_cyArmFxH[h] = 0; g_cyLaunchH[h] = -1; g_cyGrapH[h] = false; g_cyQuickieH[h] = false; g_cyThunderH[h] = false; }
+        g_cyMechArms = false; g_cyEyes = false; g_cyHackOpen = false; g_cyMantisN = 0; g_cyHkN = 0;
+        return;
+    }
     {   /* who you're talking to (logged) */
         bool dlg = ((const volatile bool *)0x011F308F)[1009];
         static bool dlgWas = false; static int tries = 0;
@@ -1373,7 +1394,7 @@ static void Cyber_Init(NVSEInterface *nvse, PluginHandle h)
 {
     g_cyNvse = nvse;
     srand((unsigned)GetTickCount() ^ (unsigned)GetCurrentProcessId());   /* (Chrome Overload's chance) */
-    g_cyOn = GetPrivateProfileIntA("Cyberware", "bEnabled", 1, g_iniPath) != 0;
+    g_cyOnIni = GetPrivateProfileIntA("Cyberware", "bEnabled", 1, g_iniPath) != 0; g_cyOn = false;   /* (on once the add-on is found loaded) */
     g_cyAnywhere = GetPrivateProfileIntA("Cyberware", "bRipperdocAnywhere", 0, g_iniPath) != 0;
     g_cyEnemies = GetPrivateProfileIntA("Cyberware", "bChromedEnemies", 1, g_iniPath) != 0;
     g_ceDualAxis = GetPrivateProfileIntA("Cyberware", "iDualMirrorAxis", 2, g_iniPath); if (g_ceDualAxis < 0 || g_ceDualAxis > 2) g_ceDualAxis = 2;
@@ -1442,7 +1463,7 @@ static void Cy_Draw(void)
     Set_Fill(0, 0, 4, SET_H, CY_TEAL); Set_Fill(SET_W - 4, 0, SET_W, SET_H, CY_TEAL);
     Set_Fill(24, 26, 34, 104, CY_RED);
     Set_Text(g_setFontBig, CY_TEAL, 48, 18, SET_W - 40, 82, doc ? "RIPPERDOC" : "CYBERWARE", DT_LEFT | DT_SINGLELINE | DT_VCENTER);
-    Set_Text(g_setFontSmall, CY_DIM, 50, 76, SET_W - 40, 112, g_cyAtDoc ? "HUNTER  //  NEW VEGAS MEDICAL CLINIC" : g_cyAnywhere ? "RIPPERDOC ANYWHERE (TESTING) IS ON" : "VIEW ONLY  //  INSTALL AT A RIPPERDOC (OR TURN ON RIPPERDOC ANYWHERE)", DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    Set_Text(g_setFontSmall, CY_DIM, 50, 76, SET_W - 40, 112, !g_cyAddon ? "THE CYBERWARE ADD-ON (FNVVRMC - CYBERWARE.ESP) ISN'T LOADED" : !g_cyOn ? "CYBERWARE IS SWITCHED OFF (SETTINGS > ADVANCED)" : g_cyAtDoc ? "HUNTER  //  NEW VEGAS MEDICAL CLINIC" : g_cyAnywhere ? "RIPPERDOC ANYWHERE (TESTING) IS ON" : "VIEW ONLY  //  INSTALL AT A RIPPERDOC (OR TURN ON RIPPERDOC ANYWHERE)", DT_LEFT | DT_SINGLELINE | DT_VCENTER);
     int caps = g_cyCapsShown; snprintf(t, sizeof t, "%d CAPS", caps);
     Set_Text(g_setFont, CY_TXT, 40, 22, SET_W - 40, 80, t, DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
     /* capacity */
