@@ -371,7 +371,7 @@ static void Cy_HealPct(int pct)
 
 /* ---- installing and removing ---- */
 static void Cy_Buzz(int us) { for (int h = 0; h < 2; h++) if (g_vrSystem && g_handIdx[h] < FNVR_MAXDEV) g_vrSystem->TriggerHapticPulse(g_handIdx[h], 0, (unsigned short)us); }
-static bool Cy_CanInstallHere(void) { return g_cyAtDoc || g_cyAnywhere; }
+static bool Cy_CanInstallHere(void) { return g_cyOn && (g_cyAtDoc || g_cyAnywhere); }   /* (not with cyberware off or the add-on missing) */
 static const char *Cy_Install(const CyImpl *c)
 {
     static char why[320];
@@ -1102,7 +1102,9 @@ static void Cy_Tick(void)
     }
     if (!g_cyOn) {   /* (off, or no add-on: nothing of it acts on you) */
         for (int h = 0; h < 2; h++) { g_cyMechHand[h] = false; g_cyArmDmg[h] = 0; g_cyArmKindH[h] = 0; g_cyArmFxH[h] = 0; g_cyLaunchH[h] = -1; g_cyGrapH[h] = false; g_cyQuickieH[h] = false; g_cyThunderH[h] = false; }
-        g_cyMechArms = false; g_cyEyes = false; g_cyHackOpen = false; g_cyMantisN = 0; g_cyHkN = 0;
+        g_cyMechArms = false; g_cyEyes = false; g_cyHackOpen = false; g_cyMantisN = 0;
+        g_cyShotR = g_cyShotW; g_cyFxN = 0; g_cyBloodHits = 0;   /* (nothing new starts) */
+        if (g_cyHkN) Cy_HackTick();   /* (hacks already running still end properly - their target let go, sight given back, calm again) */
         return;
     }
     {   /* who you're talking to (logged) */
