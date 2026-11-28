@@ -1172,13 +1172,22 @@ static void Cy_HunterMateTick(double now)
     }
 }
 /* Ripper on the Hill (FNVVRMC - Hunter.esp): asking Hunter at the Fort about the Legion's ripperdoc starts it; Judas, in the Fort's
-   Weather Monitoring Station, talks first when you walk in; a fight when the talk goes wrong; done when he names Ulysses or you
-   take the supply report off him. The dialogue sets the globals, this runs the quest and the fights. */
+   Weather Monitoring Station, talks first when you walk in; a fight when the talk goes wrong, or after he names Ulysses (Hunter
+   speaks up first); done when Judas dies or you take the supply report off him. The dialogue sets the globals, this runs the quest and the fights. */
 static void Cy_JudasTick(double now)
 {
     static double next = 0; static void *s = NULL, *sDoc = NULL; static bool bad = false, docNear = false;
     if (bad || now < next) return;
     next = now + 500.0;
+    /* after Judas names Ulysses: Hunter has his say, then Judas fights (once Hunter's done talking, or 10 s if he never gets to) */
+    static int fight = 0; static double fightAt = 0; static bool sawTalk = false; static void *sFight = NULL;
+    bool talking = ((const volatile bool *)0x011F308F)[1009];
+    if (fight == 2 && talking) sawTalk = true;
+    if (fight && !talking && (fight == 1 || sawTalk || now - fightAt > 10000.0)) {
+        if (!sFight) sFight = Cy_Compile("Begin Function { }\nif FNVVRMCJudasREF.GetDead == 0\nFNVVRMCJudasREF.StartCombat player\nendif\nEnd\n");
+        if (sFight) Cy_CallNum(sFight, 0, 0, NULL);
+        fight = 0; Log("Ripper on the Hill: Judas attacks (after naming Ulysses)"); UIMessage("Judas attacks!");
+    }
     if (((const volatile bool *)0x011F308F)[1009] || ((const volatile bool *)0x011F308F)[1056] || !g_inGameplay) return;   /* (not mid-conversation or VATS) */
     if (!s) {
         s = Cy_Compile("int iR\nint iA\nBegin Function { }\nset iR to 0\nset iA to 0\n"
@@ -1187,8 +1196,10 @@ static void Cy_JudasTick(double now)
             "set FNVVRMCJudasMet to 1\nif GetStage FNVVRMCRipperOnTheHill == 10\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 10 1\nSetObjectiveDisplayed FNVVRMCRipperOnTheHill 20 1\nSetStage FNVVRMCRipperOnTheHill 20\nendif\n"
             "FNVVRMCJudasREF.StartConversation player FNVVRMCJudasTopicIntro\nset iR to 2\nendif\nendif\nendif\nendif\n"
             "if FNVVRMCJudasAct == 1\nset FNVVRMCJudasAct to 0\nFNVVRMCJudasREF.StartCombat player\nset iR to 3\nendif\n"
-            "if FNVVRMCJudasAct == 2\nset FNVVRMCJudasAct to 0\nset iA to 1\nendif\n"
+            "if FNVVRMCJudasAct == 2\nset FNVVRMCJudasAct to 0\nset iR to 6\nif FNVVRMCHunterMate == 1\nif FNVVRMCHunterREF.GetDead == 0\nif FNVVRMCHunterREF.GetDistance player < 2500\n"
+            "FNVVRMCHunterREF.StartConversation player FNVVRMCHunterTopicRobo\nset iR to 7\nendif\nendif\nendif\nendif\n"
             "if player.GetItemCount FNVVRMCUlyssesReport > 0\nset iA to 1\nendif\n"
+            "if FNVVRMCJudasREF.GetDead\nset iA to 1\nendif\n"
             "if iA\nif GetStage FNVVRMCRipperOnTheHill < 100\nif GetStage FNVVRMCRipperOnTheHill < 10\nSetStage FNVVRMCRipperOnTheHill 10\nendif\n"
             "SetObjectiveDisplayed FNVVRMCRipperOnTheHill 20 1\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 10 1\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 20 1\n"
             "SetStage FNVVRMCRipperOnTheHill 100\nset iR to 5\nendif\nendif\n"
@@ -1204,6 +1215,8 @@ static void Cy_JudasTick(double now)
         else if (r == 2) Log("Ripper on the Hill: you walked in on Judas - he's talking");
         else if (r == 3) { Log("Ripper on the Hill: Judas attacks"); UIMessage("Judas attacks!"); }
         else if (r == 5) Log("Ripper on the Hill: done - Ulysses supplies the Legion's chrome");
+        else if (r == 6) { fight = 1; fightAt = now; }   /* (Hunter isn't here: straight to the fight) */
+        else if (r == 7) { fight = 2; fightAt = now; sawTalk = false; Log("Ripper on the Hill: Judas named Ulysses - Hunter has something to say"); }
     }
     double d = 99999; if (sDoc) Cy_CallNum(sDoc, 0, 0, &d);   /* the Big MT Auto-Doc greets you when you step up to it */
     if (d < 220.0 && !docNear) { docNear = true; UIMessage("Auto-Doc: \"Welcome, patient. Step into the examination field for a full restoration.\""); }

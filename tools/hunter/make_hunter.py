@@ -423,7 +423,7 @@ dial_items += [topic(T_FORT, 'FNVVRMCHunterTopicFort', 'The Fort'), Grup(T_FORT,
 
 # (2.18.7) Ripper on the Hill: asking Hunter about the Legion's ripperdoc at the Fort starts it. Judas, the Legion's ripper, works
 # in the Weather Monitoring Station at the Fort, with a Big MT Auto-Doc. He talks first when you walk in (FNVR.dll starts it).
-# Learn from him that Ulysses supplies the Legion - or take the supply report off his body - and the quest is done.
+# Learn from him that Ulysses supplies the Legion (then Hunter speaks up and it's a fight) - kill him or take the supply report off his body and the quest is done.
 # FNVR.dll runs the quest stages and objectives, the fights and the ripperdoc (globals below).
 def glob_rec(edid, v=0.0, t=b's'):
     g = Rec('GLOB', new(), subs=[['EDID', z(edid)], ['FNAM', t], ['FLTV', f32(v)]]); return g
@@ -551,6 +551,11 @@ for k_, t in TJ.items():
     nm = 'FNVVRMCJudasTopic' + k_.capitalize()
     dial_items += [topic(t, nm, PR.get(k_, 'Judas')), Grup(t, 7, TI[k_])]
 dial_items[1].items.append(j_greet)   # (GREETING: once he's met you)
+# (2.18.8) after Judas names Ulysses, Hunter has his say (FNVR.dll starts it once that talk ends) - then Judas attacks, and
+# killing him finishes the quest
+T_ROBO = new()
+hr = info("Robobrains, huh? Basically slaves themselves. Too bad you weren't NCR - might've been worth something then.", goodbye=True)
+dial_items += [topic(T_ROBO, 'FNVVRMCHunterTopicRobo', 'Robobrains'), Grup(T_ROBO, 7, [hr])]
 
 # ---------------------------------------------------------------- write
 top = [
