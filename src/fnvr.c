@@ -33,9 +33,9 @@
 #define VRIN_IMPL
 #include "../stereo/vrinput.h"
 
-#define FNVR_VERSION        280
-#define FNVR_VERSION_STR    "2.18.15 (crash fix: fast travel - the Pip-Boy closed by the game is no longer pressed open again into the loading screen; the right stick never turns you while the Pip-Boy is open (it turned you and swung the Pip-Boy around on the map) - the world keeps running; cyberware scripts no longer use the name rW, which the game refused - characters' level, skills, companions and chrome stats now work; 2.18.14: crash fix: firing a gun whose model the game rebuilds (Hunter's Vector) - its moving parts are checked each frame and found again, never moved once freed; the character finder rewritten as 'the Nth living actor' with only what the game accepts (the 2.18.13 one was refused too); 2.18.13: crash fix: a model part that isn't a real scene object is skipped instead of crashing - it crashed measuring a gun for dual wield; chromed characters: the script that finds the people around you is written the way the game accepts (since 2.13 it was refused, so nobody got chrome and quickhacks found no one); a refused script is logged whole; 2.18.12: loading another save or starting a new game starts Hunter's Fort talk, a waiting Judas fight, Second Heart, Baptism by Fire and the chrome discount over from that game - they carried over between games before; 2.18.11: Judas waits up to 20 s for Hunter to have his say; Hunter's Legion-ripper question stays in his topics at the Fort until Ripper on the Hill starts; 2.18.9: Ripper on the Hill gives +30 NCR fame; Hunter's talk about it once you leave the Fort - Ulysses choices, half-price chrome if Ulysses is dead, Assassinate the Assassin quest (+50 NCR fame); 2.18.8: Ripper on the Hill: once Judas names Ulysses Hunter speaks up and Judas attacks; killing Judas completes the quest; 2.18.7: Ripper on the Hill: Hunter's question at the Fort starts it - Judas, the Legion's ripper, in the Fort's weather station with a Big MT Auto-Doc, talks first; fights, the quest's stages and its end run here; 2.18.6: Hunter has a word about Caesar the first time you reach the Fort with him; 2.18.5: Hunter can be your companion - bring him 50 Legion ears; his perk Second Heart: when your health runs out, back to full and Chrome Overload, once a day; Baptism by Fire perk for killing Joshua Graham once you've met him: fire damage heals you 50%, each heal +10% fire damage for 5 s up to 10 stacks, thermal chrome arms always ignite meanwhile; 2.18.4: companions' chrome grows with your level - very little at 5-10, half at 20, all of it at the level cap; Boone and Veronica start chromed; companions never go cyberpsycho; quickhacks work on cyber dogs (Rex, Roxie, cyberdogs) - Cyberware Malfunction locks them up for 5 s; 2.18.3: live menus: terminals, terminal hacking, level-ups, tutorial pop-ups, the S.P.E.C.I.A.L. book, casino games and Caravan keep the world running too; 2.18.2: the menu revolvers and the settings-panel pointer follow Controller hand position (turn and nudges); 2.18.1: Controller hand position: each hand can also be turned left/right (aim too); 2.18.0: Controller hand position: each hand nudged left/right, up/down, back/forward on its controller (settings > Controls, and the startup screen); 2.17.8: a message on screen when nothing reaches the headset 20 s into the game, with where the log is; FNVR_Stereo.log / FNVR-VRHost.log beside FNVR.log when the game is in Program Files; the exact controller model logged; 2.17.7: lost-tracking check no longer trusts the driver's tracking-result code (a valid pose is used); log path can't overflow on a very long Documents path; every log message's values checked by the compiler; 2.17.6: cyberware off or no add-on: nothing can be installed, hacks already running still end properly, queued effects dropped; 2.17.5: cyberware is an optional add-on - FNVVRMC Cyberware: it only runs with FNVVRMC - Cyberware.esp loaded; a few null-pointer guards (thrown objects, the other hand's gun); 2.17.4: FNVR Stereo: a shared picture remade at the same address sends its new handle, not the old one; 2.17.3: Pip-Boy: \"menu in front of you\" works with \"Menu drawn on the screen\" off too; FNVR Stereo: up to 64 overlay pictures shared with the host, the least used let go (past 16 they fought over one place - copies leaked and overlays such as the HUD-mode Pip-Boy could show nothing); 2.17.2: Hunter always has the Ambidex Coprocessor - a Vector in each hand (older saves too); 2.17.1: the other hand's automatic fires on the gun's own beat (not rounded up to whole frames - a 1200-rpm Vector was ~1080) and rereads its rate every 2 s; 2.17.0: Hunter's Vector: 2% a hit on a person or robot to upload a random quickhack; the other hand's gun fires at the gun's own rate (was a fixed 9 a second - a left-hand Vector now 1200 rpm); 2.16.9: a gun-hand arm launcher no longer throws a punch along with each rocket; installing warns when Cyber Eyes and a left-arm launcher/grapple clash; 2.16.8: Thunder Cannon's discharge script loops with while like the others (its GoTo out of an if could be refused or misbehave); 2.16.7: More RAM counts the kill that sets off Chrome Overload; no bleed stacks or procs from hitting bodies; the Grapple Arm spares your companions; lost-tracking check reads the headset from the same batch of poses (no false alarms when poses stop), its message at most every 10 s; 2.16.6: ripperdoc: the implant list scrolls - only the first 8 of a slot could be picked, so most new arm chrome was out of reach; Cyberware.esp: hit and blast effects now really do damage (Health, touch, like the game's own); 2.16.5: controllers that lose tracking (PS VR2 Bluetooth drop-outs, frozen poses) are let go instead of hanging in the air, no phantom speed when they come back; controllers on SteamVR device numbers past 15 work; FNVR.log goes to Documents\\My Games\\FalloutNV when the game is in Program Files; 2.16.4: Rogue AI: a red shock, frozen for a second, then all their health gone; 2.16.3: Jack's Favorite legendary launcher arm: a 1200-rpm burning laser beam, 6 s of fire, 6 s recharge, 0.05% Rogue AI per bolt; 2.16.2: Thunder Cannon legendary Mech Arm: 20% per hit - 100 electric damage to them and every enemy within 6 m; 2.16.1: Quickie legendary mantis blade: 30% per hit - Cyberware Malfunction, shock, 1 s stun; 2.16.0: Cyber Eyes (scan: outlines and health) and Brain Dancer Decks Mk.1-5: quickhacks - Reboot Optics, Weapon Glitch, Cyberpsychosis, Cyberware Malfunction, Rogue AI - on RAM; 2.15.9: Blood Driver arm implant: melee and unarmed hits heal 3%; 2.15.8: More RAM, Please arm implant: each kill takes 1 s off the ability cooldown; 2.15.7: Cyber Brained: Neural Core abilities last 4 s longer; 2.15.6: Cyber Brained perk: -4 s Neural Core cooldown per piece of chrome (6 s min), 3 s launcher refill, INT 10 + END 10; 2.15.5: Missile Barrage perk: 5 rockets, rocket kills refund rockets on your crit chance, LCK 10 + END 10; 2.15.4: Praying Mantis perk: blade hits stack bleeds - 5%/s healing and 1%/s enemy bleed per stack, AGI 10 + END 10; 2.15.3: Cyber Gorilla needs Strength 10 and Endurance 10; 2.15.2: Cyber Gorilla perk: Mech Arm blows up to +50% for swing speed and +50% for moving fast; 2.15.1: Dash Actuators leg implant: right grip + jump dashes 5 ft the way the left stick points, 20 AP; 2.15.0: Grapple Arm cyberware (1000 caps an arm, hooked people arrive hurt and bleeding), arm rocket launcher (frag, thermal, electric, toxic, shrapnel), Mech Arm kinds (bladed, thermal, electric, toxic), blades and Mech Arms scale with Melee Weapons / Unarmed, the launcher with Explosives - FNVVRMC - Cyberware.esp; 2.14.1: arm weapons one arm at a time - a mantis blade on one arm, a Mech Arm on the other - half price each, each hand's blows get its own arm's damage; 2.14.0: Mech Arms implant: +4 Strength, +40 unarmed damage, grab people to ragdoll and throw them (robots, deathclaws and giants at Strength 10+), both hands pull a limb off, chest punches send them flying; 2.13.7: PS VR2 Sense: the aim angle taken from SteamVR's own description of the controller (its tip); every controller's tip and grip logged; 2.13.6: KRISS Vector: the real charging handle on the left side - cut out of the body model as its own part - swings out and pulls back; 2.13.5: KRISS Vector: its folding charging handle swings out, pulls back and folds away when you work it; Hunter: the footlocker key and the chest made yours by the DLL; 2.13.4: Fiends drop a Fiend Ear, Hunter pays 50 caps each; 50 Legion ears clear your name with the NCR back to Liked; 2.13.3: Hunter buys Legion ears: 400 caps each if the NCR idolizes you, 250 if it likes you, 100 otherwise; 2.13.2: Hunter's \"Everything you need.\" opens the ripperdoc - read off the dialogue screen; the screen stays a ripperdoc while open; 2.13.1: Hunter is the only ripperdoc, at the New Vegas Medical Clinic; chromed characters: the script that finds them is accepted by the game now (2.10-2.13.0 never chromed anyone); 2.13.0: Hunter (FNVVRMC - Hunter.esp), his chrome topic opens the cyberware screen; 2.12.0: dual-wielding characters: Ambidex Coprocessor implant; 2.11.0: chrome on everyone, built to suit how each character fights; companions always chromed; 2.10.2: Joshua Graham maxed out too; 2.10.1: story bosses - Caesar, Motor-Runner, Lanius, Benny... - maxed-out chrome; 2.10.0: chromed enemies: implants scaled by your level, chromed-up bosses, speed bursts, berserk, camo, backup hearts, frenzied cyberpsychos; 2.9.3: Chrome Overload: +50% movement speed too; kills set it off as often as you are over capacity - 20% over = 20% per kill; 2.9.2: 3 implants per body slot, 8 new implants, one set of arm blades; 2.9.1: chrome perks Full Borg and Chrome Overload (Endurance 10), double jump legs, hydraulic forearms, over-capacity chrome; 2.9.0: cyberware: ripperdoc at Doc Usanagi, implant slots, implants and abilities, kept with each save; 2.8.5: PS VR2 Sense controllers go through SteamVR Input with FNVR's bindings automatically; 2.8.4: full 3D: the left eye's open drawing target is ended with the game's own routine before the right eye draws - 2.8.3 overwrote the renderer's state and froze the game; checked three times; if it still can't, one smooth picture instead of alternating eyes; SteamVR Input manifest path fixed; 2.8.2: alternating eyes: camera back on the head right after each eye is drawn - fixes the brown void / falling camera; 2.8.1: headset names fit on the startup screen; 2.8.0: full 3D: both eyes drawn every frame - the game's culling threads go off so the right eye really draws; the HUD laid over both eyes; left Sequoia's cylinder opens with hole 1 on top; magazines slide the whole depth of their well; 2.7.9: raising your wrist no longer switches full 3D to one picture; full 3D: the camera really moves to each eye; the other hand's power fist wears the gun hand's gauntlet model; Sequoia holes numbered clockwise on both guns; magazines slide all the way into their well and lock; ejected ones slide down out of the gun first, then fly with the gun's motion and fall to the ground; full 3D: the HUD is drawn into its own picture and laid over both eyes; the Pip-Boy shows as one picture while open; menu Sequoias without the speedloader; revolver cases back as before; the freeze watchdog no longer logs while the game is paused - it could freeze the game for good; menu revolvers in both hands - either one points and fires to click; the stand-in menu revolver remade as a matte-black big-frame revolver; World model in your hand (this gun): the gun hand can show a gun's world model, so a mod that only changed that model shows in both hands)"
-#define FNVR_VERSION_SHORT  "2.18.15"
+#define FNVR_VERSION        281
+#define FNVR_VERSION_STR    "2.18.16 (movement built on momentum: every running jump carries its speed through the air, double jumps keep it, Dash Actuators push you through the momentum system (ground, and once per jump in the air - dash, jump, double jump, dash) and the speed carries on; chrome lunge: arm chrome + leg chrome, a hard forward swing launches you at the enemy you face up to 15 yards away; Mech Arms grab people with fists up, and grabbing people works again (it needed a loose object in reach); arm-swing running off by default; chrome stat changes apply (they never did); scripts' short variable names made unique (the game refused some); 2.18.15: crash fix: fast travel - the Pip-Boy closed by the game is no longer pressed open again into the loading screen; the right stick never turns you while the Pip-Boy is open (it turned you and swung the Pip-Boy around on the map) - the world keeps running; cyberware scripts no longer use the name rW, which the game refused - characters' level, skills, companions and chrome stats now work; 2.18.14: crash fix: firing a gun whose model the game rebuilds (Hunter's Vector) - its moving parts are checked each frame and found again, never moved once freed; the character finder rewritten as 'the Nth living actor' with only what the game accepts (the 2.18.13 one was refused too); 2.18.13: crash fix: a model part that isn't a real scene object is skipped instead of crashing - it crashed measuring a gun for dual wield; chromed characters: the script that finds the people around you is written the way the game accepts (since 2.13 it was refused, so nobody got chrome and quickhacks found no one); a refused script is logged whole; 2.18.12: loading another save or starting a new game starts Hunter's Fort talk, a waiting Judas fight, Second Heart, Baptism by Fire and the chrome discount over from that game - they carried over between games before; 2.18.11: Judas waits up to 20 s for Hunter to have his say; Hunter's Legion-ripper question stays in his topics at the Fort until Ripper on the Hill starts; 2.18.9: Ripper on the Hill gives +30 NCR fame; Hunter's talk about it once you leave the Fort - Ulysses choices, half-price chrome if Ulysses is dead, Assassinate the Assassin quest (+50 NCR fame); 2.18.8: Ripper on the Hill: once Judas names Ulysses Hunter speaks up and Judas attacks; killing Judas completes the quest; 2.18.7: Ripper on the Hill: Hunter's question at the Fort starts it - Judas, the Legion's ripper, in the Fort's weather station with a Big MT Auto-Doc, talks first; fights, the quest's stages and its end run here; 2.18.6: Hunter has a word about Caesar the first time you reach the Fort with him; 2.18.5: Hunter can be your companion - bring him 50 Legion ears; his perk Second Heart: when your health runs out, back to full and Chrome Overload, once a day; Baptism by Fire perk for killing Joshua Graham once you've met him: fire damage heals you 50%, each heal +10% fire damage for 5 s up to 10 stacks, thermal chrome arms always ignite meanwhile; 2.18.4: companions' chrome grows with your level - very little at 5-10, half at 20, all of it at the level cap; Boone and Veronica start chromed; companions never go cyberpsycho; quickhacks work on cyber dogs (Rex, Roxie, cyberdogs) - Cyberware Malfunction locks them up for 5 s; 2.18.3: live menus: terminals, terminal hacking, level-ups, tutorial pop-ups, the S.P.E.C.I.A.L. book, casino games and Caravan keep the world running too; 2.18.2: the menu revolvers and the settings-panel pointer follow Controller hand position (turn and nudges); 2.18.1: Controller hand position: each hand can also be turned left/right (aim too); 2.18.0: Controller hand position: each hand nudged left/right, up/down, back/forward on its controller (settings > Controls, and the startup screen); 2.17.8: a message on screen when nothing reaches the headset 20 s into the game, with where the log is; FNVR_Stereo.log / FNVR-VRHost.log beside FNVR.log when the game is in Program Files; the exact controller model logged; 2.17.7: lost-tracking check no longer trusts the driver's tracking-result code (a valid pose is used); log path can't overflow on a very long Documents path; every log message's values checked by the compiler; 2.17.6: cyberware off or no add-on: nothing can be installed, hacks already running still end properly, queued effects dropped; 2.17.5: cyberware is an optional add-on - FNVVRMC Cyberware: it only runs with FNVVRMC - Cyberware.esp loaded; a few null-pointer guards (thrown objects, the other hand's gun); 2.17.4: FNVR Stereo: a shared picture remade at the same address sends its new handle, not the old one; 2.17.3: Pip-Boy: \"menu in front of you\" works with \"Menu drawn on the screen\" off too; FNVR Stereo: up to 64 overlay pictures shared with the host, the least used let go (past 16 they fought over one place - copies leaked and overlays such as the HUD-mode Pip-Boy could show nothing); 2.17.2: Hunter always has the Ambidex Coprocessor - a Vector in each hand (older saves too); 2.17.1: the other hand's automatic fires on the gun's own beat (not rounded up to whole frames - a 1200-rpm Vector was ~1080) and rereads its rate every 2 s; 2.17.0: Hunter's Vector: 2% a hit on a person or robot to upload a random quickhack; the other hand's gun fires at the gun's own rate (was a fixed 9 a second - a left-hand Vector now 1200 rpm); 2.16.9: a gun-hand arm launcher no longer throws a punch along with each rocket; installing warns when Cyber Eyes and a left-arm launcher/grapple clash; 2.16.8: Thunder Cannon's discharge script loops with while like the others (its GoTo out of an if could be refused or misbehave); 2.16.7: More RAM counts the kill that sets off Chrome Overload; no bleed stacks or procs from hitting bodies; the Grapple Arm spares your companions; lost-tracking check reads the headset from the same batch of poses (no false alarms when poses stop), its message at most every 10 s; 2.16.6: ripperdoc: the implant list scrolls - only the first 8 of a slot could be picked, so most new arm chrome was out of reach; Cyberware.esp: hit and blast effects now really do damage (Health, touch, like the game's own); 2.16.5: controllers that lose tracking (PS VR2 Bluetooth drop-outs, frozen poses) are let go instead of hanging in the air, no phantom speed when they come back; controllers on SteamVR device numbers past 15 work; FNVR.log goes to Documents\\My Games\\FalloutNV when the game is in Program Files; 2.16.4: Rogue AI: a red shock, frozen for a second, then all their health gone; 2.16.3: Jack's Favorite legendary launcher arm: a 1200-rpm burning laser beam, 6 s of fire, 6 s recharge, 0.05% Rogue AI per bolt; 2.16.2: Thunder Cannon legendary Mech Arm: 20% per hit - 100 electric damage to them and every enemy within 6 m; 2.16.1: Quickie legendary mantis blade: 30% per hit - Cyberware Malfunction, shock, 1 s stun; 2.16.0: Cyber Eyes (scan: outlines and health) and Brain Dancer Decks Mk.1-5: quickhacks - Reboot Optics, Weapon Glitch, Cyberpsychosis, Cyberware Malfunction, Rogue AI - on RAM; 2.15.9: Blood Driver arm implant: melee and unarmed hits heal 3%; 2.15.8: More RAM, Please arm implant: each kill takes 1 s off the ability cooldown; 2.15.7: Cyber Brained: Neural Core abilities last 4 s longer; 2.15.6: Cyber Brained perk: -4 s Neural Core cooldown per piece of chrome (6 s min), 3 s launcher refill, INT 10 + END 10; 2.15.5: Missile Barrage perk: 5 rockets, rocket kills refund rockets on your crit chance, LCK 10 + END 10; 2.15.4: Praying Mantis perk: blade hits stack bleeds - 5%/s healing and 1%/s enemy bleed per stack, AGI 10 + END 10; 2.15.3: Cyber Gorilla needs Strength 10 and Endurance 10; 2.15.2: Cyber Gorilla perk: Mech Arm blows up to +50% for swing speed and +50% for moving fast; 2.15.1: Dash Actuators leg implant: right grip + jump dashes 5 ft the way the left stick points, 20 AP; 2.15.0: Grapple Arm cyberware (1000 caps an arm, hooked people arrive hurt and bleeding), arm rocket launcher (frag, thermal, electric, toxic, shrapnel), Mech Arm kinds (bladed, thermal, electric, toxic), blades and Mech Arms scale with Melee Weapons / Unarmed, the launcher with Explosives - FNVVRMC - Cyberware.esp; 2.14.1: arm weapons one arm at a time - a mantis blade on one arm, a Mech Arm on the other - half price each, each hand's blows get its own arm's damage; 2.14.0: Mech Arms implant: +4 Strength, +40 unarmed damage, grab people to ragdoll and throw them (robots, deathclaws and giants at Strength 10+), both hands pull a limb off, chest punches send them flying; 2.13.7: PS VR2 Sense: the aim angle taken from SteamVR's own description of the controller (its tip); every controller's tip and grip logged; 2.13.6: KRISS Vector: the real charging handle on the left side - cut out of the body model as its own part - swings out and pulls back; 2.13.5: KRISS Vector: its folding charging handle swings out, pulls back and folds away when you work it; Hunter: the footlocker key and the chest made yours by the DLL; 2.13.4: Fiends drop a Fiend Ear, Hunter pays 50 caps each; 50 Legion ears clear your name with the NCR back to Liked; 2.13.3: Hunter buys Legion ears: 400 caps each if the NCR idolizes you, 250 if it likes you, 100 otherwise; 2.13.2: Hunter's \"Everything you need.\" opens the ripperdoc - read off the dialogue screen; the screen stays a ripperdoc while open; 2.13.1: Hunter is the only ripperdoc, at the New Vegas Medical Clinic; chromed characters: the script that finds them is accepted by the game now (2.10-2.13.0 never chromed anyone); 2.13.0: Hunter (FNVVRMC - Hunter.esp), his chrome topic opens the cyberware screen; 2.12.0: dual-wielding characters: Ambidex Coprocessor implant; 2.11.0: chrome on everyone, built to suit how each character fights; companions always chromed; 2.10.2: Joshua Graham maxed out too; 2.10.1: story bosses - Caesar, Motor-Runner, Lanius, Benny... - maxed-out chrome; 2.10.0: chromed enemies: implants scaled by your level, chromed-up bosses, speed bursts, berserk, camo, backup hearts, frenzied cyberpsychos; 2.9.3: Chrome Overload: +50% movement speed too; kills set it off as often as you are over capacity - 20% over = 20% per kill; 2.9.2: 3 implants per body slot, 8 new implants, one set of arm blades; 2.9.1: chrome perks Full Borg and Chrome Overload (Endurance 10), double jump legs, hydraulic forearms, over-capacity chrome; 2.9.0: cyberware: ripperdoc at Doc Usanagi, implant slots, implants and abilities, kept with each save; 2.8.5: PS VR2 Sense controllers go through SteamVR Input with FNVR's bindings automatically; 2.8.4: full 3D: the left eye's open drawing target is ended with the game's own routine before the right eye draws - 2.8.3 overwrote the renderer's state and froze the game; checked three times; if it still can't, one smooth picture instead of alternating eyes; SteamVR Input manifest path fixed; 2.8.2: alternating eyes: camera back on the head right after each eye is drawn - fixes the brown void / falling camera; 2.8.1: headset names fit on the startup screen; 2.8.0: full 3D: both eyes drawn every frame - the game's culling threads go off so the right eye really draws; the HUD laid over both eyes; left Sequoia's cylinder opens with hole 1 on top; magazines slide the whole depth of their well; 2.7.9: raising your wrist no longer switches full 3D to one picture; full 3D: the camera really moves to each eye; the other hand's power fist wears the gun hand's gauntlet model; Sequoia holes numbered clockwise on both guns; magazines slide all the way into their well and lock; ejected ones slide down out of the gun first, then fly with the gun's motion and fall to the ground; full 3D: the HUD is drawn into its own picture and laid over both eyes; the Pip-Boy shows as one picture while open; menu Sequoias without the speedloader; revolver cases back as before; the freeze watchdog no longer logs while the game is paused - it could freeze the game for good; menu revolvers in both hands - either one points and fires to click; the stand-in menu revolver remade as a matte-black big-frame revolver; World model in your hand (this gun): the gun hand can show a gun's world model, so a mod that only changed that model shows in both hands)"
+#define FNVR_VERSION_SHORT  "2.18.16"
 
 #define PI_F 3.14159265f
 #define RAD2DEG 57.2957795f
@@ -250,6 +250,8 @@ static bool  g_fastAer = true; static int g_aerDrewEye = -1;   /* (the eye this 
 static int   g_renderScaleSel = 0, g_sharpenSel = 0;   /* [Display] iRenderScale (100|85|75|66|50 %), iSharpen (off|low|medium|high) */
 static const int g_renderScaleOf[5] = { 100, 85, 75, 66, 50 }; static const float g_sharpenOf[4] = { 0.0f, 0.35f, 0.65f, 1.0f };
 static bool  g_grabPeople = true;   /* [Grab] bGrabPeople */
+static int g_dragActorN;   /* (people close enough to take hold of - filled by Drag_Scan) */
+static bool g_cyOn;
 static bool  g_vrClock = true;   /* [Clock] bVRClock: FNVR runs the game clock */
 static int   g_fpsMode = 0; static const int g_fpsOf[6] = { 0, 120, 90, 60, 30, -1 };
 static bool  g_syncNow = true;   /* (this frame goes to the headset) */
@@ -424,7 +426,7 @@ static bool  g_seqFlip = false;
 static float g_holdAlong = 0.62f, g_holdGap = 0.9f, g_holdCurl = 1.0f;   /* INI [Grab] fHoldPalmAlong / fHoldPalmGap / fHoldFingerWrap */ static float g_seqRoll = 0.0f;   /* INI [Controls] bMenuGunFlip, fMenuGunRoll */
 static bool  g_ltBullet = true; static int g_bulletKey = 46;   /* INI [Controls] bLeftTriggerBulletTime, iBulletTimeKey (46 = C) */
 static bool  g_momentumOnIni = true;   /* INI [Controls] bJumpMomentum */
-static bool  g_armSwing = true; static float g_armSwingSens = 1.0f; static bool g_armSwingSprint = true;   /* INI [Controls] bArmSwing, fArmSwingSensitivity, bArmSwingSprint */
+static bool  g_armSwing = false; static float g_armSwingSens = 1.0f; static bool g_armSwingSprint = true;   /* INI [Controls] bArmSwing, fArmSwingSensitivity, bArmSwingSprint */
 static bool  g_grapOn = true, g_grapSafe = true;   /* INI [Grapple] bEnabled, bSafeLanding */
 static bool  g_cyMechArms = false, g_cyMechHand[2] = { false, false }; static float g_cyArmDmg[2] = { 0, 0 }; static int g_cyArmKindH[2], g_cyArmFxH[2], g_cyLaunchH[2] = { -1, -1 }; static bool g_cyGrapH[2], g_cyQuickieH[2], g_cyThunderH[2];
 static bool Grap_HandOn(int h);
@@ -939,7 +941,7 @@ g_pipHudMode = GetPrivateProfileIntA("Controls", "bPipBoyHudMode", 0, g_iniPath)
     }
     { char lb[32]; GetPrivateProfileStringA("Display", "fLootMenuOffset", "0", lb, sizeof lb, g_iniPath); g_lootOffX = (float)atof(lb); }
     g_pipMenuBg = GetPrivateProfileIntA("PipScreen", "bMenuBackground", 1, g_iniPath) != 0;
-    g_armSwing = GetPrivateProfileIntA("Controls", "bArmSwing", 1, g_iniPath) != 0;
+    g_armSwing = GetPrivateProfileIntA("Controls", "bArmSwing", 0, g_iniPath) != 0;   /* (off unless switched on - 2.18.16) */
     { char sb[32]; GetPrivateProfileStringA("Controls", "fPipBoyStickStrength", "0.35", sb, sizeof sb, g_iniPath); float v = (float)atof(sb); g_pipStickScale = v > 0.05f && v <= 1.0f ? v : 0.35f; }
     g_armSwingSprint = GetPrivateProfileIntA("Controls", "bArmSwingSprint", 1, g_iniPath) != 0;
     { char ab[32]; GetPrivateProfileStringA("Controls", "fArmSwingSensitivity", "1.0", ab, sizeof ab, g_iniPath); g_armSwingSens = fminf(fmaxf((float)atof(ab), 0.3f), 3.0f); }
@@ -1909,8 +1911,8 @@ static int Holster_OffZone(void)
 static bool Holster_Scripts(void)
 {
     if (g_scrHolsterFailed || !g_scriptIntf || !g_scriptIntf->CompileScript || !g_scriptIntf->CallFunctionAlt) return false;
-    if (!g_scrEquip) g_scrEquip = g_scriptIntf->CompileScript("ref w\nBegin Function { w }\nplayer.EquipItem w 0 1\nEnd\n");
-    if (!g_scrUnequip) g_scrUnequip = g_scriptIntf->CompileScript("ref w\nBegin Function { w }\nplayer.UnequipItem w 0 1\nEnd\n");
+    if (!g_scrEquip) g_scrEquip = g_scriptIntf->CompileScript("ref fnvw\nBegin Function { fnvw }\nplayer.EquipItem fnvw 0 1\nEnd\n");
+    if (!g_scrUnequip) g_scrUnequip = g_scriptIntf->CompileScript("ref fnvw\nBegin Function { fnvw }\nplayer.UnequipItem fnvw 0 1\nEnd\n");
     if (!g_scrEquip || !g_scrUnequip) { g_scrHolsterFailed = true; Log("Holsters: couldn't set up equipping - holsters off"); return false; }
     return true;
 }
@@ -2404,7 +2406,10 @@ static void Controllers_Poll(bool menu)
             if (h == mvH && g_lgEat) continue;   /* (the other hand's gun) */
             if (gripNow[h] && !gripPrev[h]) {
                 if (h == amH && !menu) g_lootDiag = true;
-                grabMode[h] = g_grabEnabled && !menu && g_inGameplay && noWeapon && g_grabCand[h] != NULL;
+                /* (a person in reach counts too - before, a grab only started with a loose object in reach, and loose objects
+                   win over people, so nobody could ever be grabbed; Mech Arms grab with your fists up - 2.18.16) */
+                bool mechFist = g_cyOn && g_cyMechHand[h] && PlayerWeaponType() <= 0;
+                grabMode[h] = g_grabEnabled && !menu && g_inGameplay && (noWeapon || mechFist) && (g_grabCand[h] != NULL || (g_grabPeople && g_dragActorN > 0));
                 static int gripLogs = 0;
                 if (!menu && noWeapon && gripLogs < 40) {
                     gripLogs++;
@@ -2973,7 +2978,7 @@ static void VR_Tick(void)
         Arms_LogHidden("before refresh");
         static void *scr = NULL;
         if (!scr && g_scriptIntf && g_scriptIntf->CompileScript)
-            scr = g_scriptIntf->CompileScript("ref w\nBegin Function { }\nlet w := player.GetEquippedObject 5\nif w\nplayer.EquipItem w 0 1\nendif\nEnd\n");
+            scr = g_scriptIntf->CompileScript("ref fnvw\nBegin Function { }\nlet fnvw := player.GetEquippedObject 5\nif fnvw\nplayer.EquipItem fnvw 0 1\nendif\nEnd\n");
         bool ran = scr && g_scriptIntf->CallFunctionAlt(scr, GetPlayer(), 0);
         Log("First-person arms: refreshed the equipped weapon after loading (%s)", ran ? "done" : "couldn't run");
         g_hiddenLogAt = QpcMs() + 1500.0;
@@ -10727,15 +10732,15 @@ static void Thrown_Update(char *player)
             if (g_scrThrowFailed || !g_scriptIntf || !g_scriptIntf->CompileScript || !g_scriptIntf->CallFunctionAlt) return;
             if (!g_scrThrowHit) {
                 g_scrThrowHit = g_scriptIntf->CompileScript(
-                    "ref t\nint k\nint f\nfloat s\nfloat d\nBegin Function { t, k, f }\n"
-                    "if t.GetDead\nreturn\nendif\n"
-                    "if f == 0\nif t.GetPlayerTeammate\nreturn\nendif\nendif\n"
-                    "let s := (player.GetAV MeleeWeapons + player.GetAV Unarmed) / 200\n"
-                    "if s > 1\nlet s := 1\nendif\n"
-                    "let d := (8 + 1000 * s * s * s) * k / 100\n"
-                    "if player.IsSneaking\nif t.GetDetected player == 0\nlet d := d * 2\nendif\nendif\n"
-                    "t.DamageAV Health d\n"
-                    "if t.GetDead == 0\nt.StartCombat player\nendif\n"
+                    "ref fnvt\nint fnvk\nint fnvf\nfloat fnvs\nfloat fnvd\nBegin Function { fnvt, fnvk, fnvf }\n"
+                    "if fnvt.GetDead\nreturn\nendif\n"
+                    "if fnvf == 0\nif fnvt.GetPlayerTeammate\nreturn\nendif\nendif\n"
+                    "let fnvs := (player.GetAV MeleeWeapons + player.GetAV Unarmed) / 200\n"
+                    "if fnvs > 1\nlet fnvs := 1\nendif\n"
+                    "let fnvd := (8 + 1000 * fnvs * fnvs * fnvs) * fnvk / 100\n"
+                    "if player.IsSneaking\nif fnvt.GetDetected player == 0\nlet fnvd := fnvd * 2\nendif\nendif\n"
+                    "fnvt.DamageAV Health fnvd\n"
+                    "if fnvt.GetDead == 0\nfnvt.StartCombat player\nendif\n"
                     "End\n");
                 if (!g_scrThrowHit) { g_scrThrowFailed = true; Log("Thrown objects: damage script didn't compile"); return; }
             }
@@ -11094,26 +11099,26 @@ static bool Hit_Scripts(void)
     /* the weapon's own effect on whoever it hits (super-heated fire, shock, poison, bleeding...) - its enchantment, cast on them */
     g_hrCritScr = g_scriptIntf->CompileScript("ref rWeap\nfloat fVal\nBegin Function { rWeap }\nset fVal to player.GetAV CritChance\nSetFunctionValue fVal\nEnd\n");   /* (your crit chance; the roll is done here) */
     Log("Hit reactions: critical effects %s", g_hrCritScr ? "ok" : "FAILED");
-    g_hrEnchScr = g_scriptIntf->CompileScript("ref rWho\nref rE\nBegin Function { rWho, rE }\nrWho.CastImmediateOnSelf rE\nEnd\n");
+    g_hrEnchScr = g_scriptIntf->CompileScript("ref rWho\nref fnvrE\nBegin Function { rWho, fnvrE }\nrWho.CastImmediateOnSelf fnvrE\nEnd\n");
     g_hrSndScr = g_scriptIntf->CompileScript("ref rWho\nref rSnd\nBegin Function { rWho, rSnd }\nrWho.PlaySound3D rSnd\nEnd\n");
     /* the blow's damage (tenths of a point), on the part it hit; a killing blow is yours; anyone you hit (not companions) fights back */
     g_hrDmgScr = g_scriptIntf->CompileScript(
-        "ref rWho\nint iDmg\nint iPart\nfloat fD\nfloat fHP\nBegin Function { rWho, iDmg, iPart }\n"
-        "set fD to iDmg / 10\nset fHP to rWho.GetAV Health\n"
-        "if fD >= fHP\nrWho.Kill player\nelse\nrWho.DamageAV Health fD\n"
-        "if iPart == 1\nrWho.DamageAV PerceptionCondition fD\nelseif iPart == 2\nrWho.DamageAV LeftAttackCondition fD\n"
-        "elseif iPart == 3\nrWho.DamageAV RightAttackCondition fD\nelseif iPart == 4\nrWho.DamageAV LeftMobilityCondition fD\n"
-        "elseif iPart == 5\nrWho.DamageAV RightMobilityCondition fD\nelse\nrWho.DamageAV EnduranceCondition fD\nendif\n"
+        "ref rWho\nint iDmg\nint iPart\nfloat fnvfD\nfloat fHP\nBegin Function { rWho, iDmg, iPart }\n"
+        "set fnvfD to iDmg / 10\nset fHP to rWho.GetAV Health\n"
+        "if fnvfD >= fHP\nrWho.Kill player\nelse\nrWho.DamageAV Health fnvfD\n"
+        "if iPart == 1\nrWho.DamageAV PerceptionCondition fnvfD\nelseif iPart == 2\nrWho.DamageAV LeftAttackCondition fnvfD\n"
+        "elseif iPart == 3\nrWho.DamageAV RightAttackCondition fnvfD\nelseif iPart == 4\nrWho.DamageAV LeftMobilityCondition fnvfD\n"
+        "elseif iPart == 5\nrWho.DamageAV RightMobilityCondition fnvfD\nelse\nrWho.DamageAV EnduranceCondition fnvfD\nendif\n"
         "if rWho.GetPlayerTeammate == 0\nif rWho.GetCombatTarget != player\nrWho.StartCombat player\nendif\nendif\nendif\nEnd\n");
     /* a weapon's damage per hit with your skill: 0 melee weapon, 1 unarmed weapon (power fist...), 2 bare fists */
     g_hrBaseScr = g_scriptIntf->CompileScript(
-        "ref rWeap\nint iKind\nfloat fV\nfloat fS\nBegin Function { rWeap, iKind }\n"
-        "if iKind == 2\nset fS to player.GetAV Unarmed\nset fV to 0.5 + fS / 20\nelseif iKind == 3\nset fV to GetWeight rWeap\nset fS to player.GetAV MeleeWeapons\nset fV to fV * (1 + fS / 50)\nelse\nset fV to GetAttackDamage rWeap\n"
-        "if iKind == 1\nset fS to player.GetAV Unarmed\nelse\nset fS to player.GetAV MeleeWeapons\nendif\nset fV to fV * (0.5 + fS / 200)\nendif\n"
-        "SetFunctionValue fV\nEnd\n");
+        "ref rWeap\nint iKind\nfloat fnvfV\nfloat fnvfS\nBegin Function { rWeap, iKind }\n"
+        "if iKind == 2\nset fnvfS to player.GetAV Unarmed\nset fnvfV to 0.5 + fnvfS / 20\nelseif iKind == 3\nset fnvfV to GetWeight rWeap\nset fnvfS to player.GetAV MeleeWeapons\nset fnvfV to fnvfV * (1 + fnvfS / 50)\nelse\nset fnvfV to GetAttackDamage rWeap\n"
+        "if iKind == 1\nset fnvfS to player.GetAV Unarmed\nelse\nset fnvfS to player.GetAV MeleeWeapons\nendif\nset fnvfV to fnvfV * (0.5 + fnvfS / 200)\nendif\n"
+        "SetFunctionValue fnvfV\nEnd\n");
     g_hrKoScr = g_scriptIntf->CompileScript("ref rWho\nBegin Function { rWho }\nrWho.StopCombat\nrWho.SetUnconscious 1\nEnd\n");
     g_hrWakeScr = g_scriptIntf->CompileScript("ref rWho\nBegin Function { rWho }\nrWho.SetUnconscious 0\nEnd\n");
-    g_hrDayScr = g_scriptIntf->CompileScript("ref rWho\nfloat fV\nBegin Function { rWho }\nset fV to GameDaysPassed\nSetFunctionValue fV\nEnd\n");
+    g_hrDayScr = g_scriptIntf->CompileScript("ref rWho\nfloat fnvfV\nBegin Function { rWho }\nset fnvfV to GameDaysPassed\nSetFunctionValue fnvfV\nEnd\n");
     g_hrScrState = (g_hrStatusScr && g_hrPushScr[0]) ? 1 : -1;
     Log("Hit reactions: %s (status check %d, damage %s, weapon damage %s, knockouts %s, game clock %s, impact sounds %s)", g_hrScrState > 0 ? "ready" : "couldn't set up the status check - hit reactions off",
         sv, g_hrDmgScr ? "ok" : "FAILED", g_hrBaseScr ? "ok" : "FAILED", g_hrKoScr && g_hrWakeScr ? "ok" : "FAILED", g_hrDayScr ? "ok" : "FAILED", g_hrSndScr ? "ok" : "FAILED");
@@ -11985,12 +11990,12 @@ static void Bleed_Tick(void)
     if (!g_bleedScrTried) {
         g_bleedScrTried = true;
         /* takes iDmg tenths of health (yours if they die of it); returns the health it had */
-        g_bleedScr = g_scriptIntf->CompileScript("ref rWho\nint iDmg\nfloat fD\nfloat fHP\nBegin Function { rWho, iDmg }\nset fD to iDmg / 10\nset fHP to rWho.GetAV Health\nif fHP > 0\nif fD >= fHP\nrWho.Kill player\nelse\nrWho.DamageAV Health fD\nendif\nendif\nSetFunctionValue fHP\nEnd\n");
-        g_pBleedScr = g_scriptIntf->CompileScript("ref rWho\nint iDmg\nfloat fD\nfloat fHP\nBegin Function { rWho, iDmg }\nset fD to iDmg / 10\nset fHP to player.GetAV Health\nplayer.DamageAV Health fD\nSetFunctionValue fHP\nEnd\n");
-        g_pHealthScr = g_scriptIntf->CompileScript("ref rWho\nfloat fV\nBegin Function { rWho }\nset fV to player.GetHealthPercentage\nSetFunctionValue fV\nEnd\n");
-        if (!g_pHealthScr) g_pHealthScr = g_scriptIntf->CompileScript("ref rWho\nfloat fV\nBegin Function { rWho }\nset fV to player.GetAV Health\nSetFunctionValue fV\nEnd\n");
+        g_bleedScr = g_scriptIntf->CompileScript("ref rWho\nint iDmg\nfloat fnvfD\nfloat fHP\nBegin Function { rWho, iDmg }\nset fnvfD to iDmg / 10\nset fHP to rWho.GetAV Health\nif fHP > 0\nif fnvfD >= fHP\nrWho.Kill player\nelse\nrWho.DamageAV Health fnvfD\nendif\nendif\nSetFunctionValue fHP\nEnd\n");
+        g_pBleedScr = g_scriptIntf->CompileScript("ref rWho\nint iDmg\nfloat fnvfD\nfloat fHP\nBegin Function { rWho, iDmg }\nset fnvfD to iDmg / 10\nset fHP to player.GetAV Health\nplayer.DamageAV Health fnvfD\nSetFunctionValue fHP\nEnd\n");
+        g_pHealthScr = g_scriptIntf->CompileScript("ref rWho\nfloat fnvfV\nBegin Function { rWho }\nset fnvfV to player.GetHealthPercentage\nSetFunctionValue fnvfV\nEnd\n");
+        if (!g_pHealthScr) g_pHealthScr = g_scriptIntf->CompileScript("ref rWho\nfloat fnvfV\nBegin Function { rWho }\nset fnvfV to player.GetAV Health\nSetFunctionValue fnvfV\nEnd\n");
         /* an enemy right next to you, fighting you, with a weapon in hand: that weapon */
-        g_pAttackerScr = g_scriptIntf->CompileScript("ref rWho\nref rAmmo\nref rWeap\nref rBest\nfloat fD\nfloat fBest\nBegin Function { rWho }\nset fBest to 230\nset rAmmo to GetFirstRef 200 1\nwhile rAmmo != 0\nif rAmmo != player\nif rAmmo.GetDead == 0\nif rAmmo.GetCombatTarget == player\nset fD to rAmmo.GetDistance player\nif fD < fBest\nset rWeap to rAmmo.GetEquippedObject 5\nif rWeap != 0\nset fBest to fD\nset rBest to rWeap\nendif\nendif\nendif\nendif\nendif\nset rAmmo to GetNextRef\nloop\nSetFunctionValue rBest\nEnd\n");
+        g_pAttackerScr = g_scriptIntf->CompileScript("ref rWho\nref rAmmo\nref rWeap\nref rBest\nfloat fnvfD\nfloat fBest\nBegin Function { rWho }\nset fBest to 230\nset rAmmo to GetFirstRef 200 1\nwhile rAmmo != 0\nif rAmmo != player\nif rAmmo.GetDead == 0\nif rAmmo.GetCombatTarget == player\nset fnvfD to rAmmo.GetDistance player\nif fnvfD < fBest\nset rWeap to rAmmo.GetEquippedObject 5\nif rWeap != 0\nset fBest to fnvfD\nset rBest to rWeap\nendif\nendif\nendif\nendif\nendif\nset rAmmo to GetNextRef\nloop\nSetFunctionValue rBest\nEnd\n");
         Log("Bleeding: %s (people %s, you %s, attacker check %s)", g_bleedScr && g_pBleedScr ? "ready" : "partly unavailable", g_bleedScr ? "ok" : "FAILED", g_pBleedScr && g_pHealthScr ? "ok" : "FAILED", g_pAttackerScr ? "ok" : "FAILED");
     }
     double now = QpcMs();
@@ -12185,8 +12190,8 @@ static void Gun_Tick(void)
     static void *take = NULL, *drop = NULL; static bool tried = false;
     if (!tried) {
         tried = true;
-        take = g_scriptIntf->CompileScript("ref rR\nref rB\nBegin Function { rR }\nset rB to rR.GetBaseObject\nrR.Activate player\nplayer.EquipItem rB 0 1\nEnd\n");
-        drop = g_scriptIntf->CompileScript("ref rB\nBegin Function { rB }\nplayer.UnequipItem rB 0 1\nplayer.Drop rB 1\nEnd\n");
+        take = g_scriptIntf->CompileScript("ref fnvrR\nref fnvrB\nBegin Function { fnvrR }\nset fnvrB to fnvrR.GetBaseObject\nfnvrR.Activate player\nplayer.EquipItem fnvrB 0 1\nEnd\n");
+        drop = g_scriptIntf->CompileScript("ref fnvrB\nBegin Function { fnvrB }\nplayer.UnequipItem fnvrB 0 1\nplayer.Drop fnvrB 1\nEnd\n");
         Log("Weapons: picking up by the grip %s", take && drop ? "ready" : "couldn't be set up");
     }
     if (!take || !drop) { g_gun.pickReq = g_gun.dropReq = false; return; }
@@ -13444,18 +13449,18 @@ static void MR_Scripts(void)
     g_mrScr[MRS_SETR] = g_scriptIntf->CompileScript("ref rWeap\nint iNum\nBegin Function { rWeap, iNum }\nSetPlayerCurrentAmmoRounds iNum\nEnd\n");
     g_mrScr[MRS_INV]  = g_scriptIntf->CompileScript("ref rWeap\nref rAmmo\nint iNum\nBegin Function { rWeap }\nset iNum to 0\nlet rAmmo := GetPlayerCurrentAmmo\nif rAmmo\nset iNum to player.GetItemCount rAmmo\nendif\nSetFunctionValue iNum\nEnd\n");
     g_mrScr[MRS_LOAD] = g_scriptIntf->CompileScript(   /* (the other hand's gun: take rounds out of your ammo) */
-        "ref rWeap\nint iNeed\nref rAmmo\nref rList\nint iN\nint iI\nint iC\nint iGot\nBegin Function { rWeap, iNeed }\nset iGot to 0\nset rList to GetWeaponAmmo rWeap\n"
-        "if rList\nset iN to 0\nif GetType rList == 85\nset iN to ListGetCount rList\nendif\n"
-        "if iN == 0\nset iC to player.GetItemCount rList\nif iC > iNeed\nset iC to iNeed\nendif\nif iC > 0\nplayer.RemoveItem rList iC 1\nset iGot to iC\nendif\n"
-        "else\nset iI to 0\nwhile iI < iN\nif iGot < iNeed\nset rAmmo to ListGetNthForm rList iI\nset iC to player.GetItemCount rAmmo\nif iC > iNeed - iGot\nset iC to iNeed - iGot\nendif\n"
-        "if iC > 0\nplayer.RemoveItem rAmmo iC 1\nset iGot to iGot + iC\nendif\nendif\nset iI to iI + 1\nloop\nendif\nendif\nSetFunctionValue iGot\nEnd\n");
+        "ref rWeap\nint iNeed\nref rAmmo\nref rList\nint fnviN\nint fnviI\nint fnviC\nint iGot\nBegin Function { rWeap, iNeed }\nset iGot to 0\nset rList to GetWeaponAmmo rWeap\n"
+        "if rList\nset fnviN to 0\nif GetType rList == 85\nset fnviN to ListGetCount rList\nendif\n"
+        "if fnviN == 0\nset fnviC to player.GetItemCount rList\nif fnviC > iNeed\nset fnviC to iNeed\nendif\nif fnviC > 0\nplayer.RemoveItem rList fnviC 1\nset iGot to fnviC\nendif\n"
+        "else\nset fnviI to 0\nwhile fnviI < fnviN\nif iGot < iNeed\nset rAmmo to ListGetNthForm rList fnviI\nset fnviC to player.GetItemCount rAmmo\nif fnviC > iNeed - iGot\nset fnviC to iNeed - iGot\nendif\n"
+        "if fnviC > 0\nplayer.RemoveItem rAmmo fnviC 1\nset iGot to iGot + fnviC\nendif\nendif\nset fnviI to fnviI + 1\nloop\nendif\nendif\nSetFunctionValue iGot\nEnd\n");
     g_mrScr[MRS_HAVE] = g_scriptIntf->CompileScript(
-        "ref rWeap\nref rAmmo\nref rList\nint iN\nint iI\nint iGot\nBegin Function { rWeap }\nset iGot to 0\nset rList to GetWeaponAmmo rWeap\n"
-        "if rList\nset iN to 0\nif GetType rList == 85\nset iN to ListGetCount rList\nendif\n"
-        "if iN == 0\nset iGot to player.GetItemCount rList\nelse\nset iI to 0\nwhile iI < iN\nset rAmmo to ListGetNthForm rList iI\nset iGot to iGot + player.GetItemCount rAmmo\nset iI to iI + 1\nloop\nendif\nendif\nSetFunctionValue iGot\nEnd\n");
+        "ref rWeap\nref rAmmo\nref rList\nint fnviN\nint fnviI\nint iGot\nBegin Function { rWeap }\nset iGot to 0\nset rList to GetWeaponAmmo rWeap\n"
+        "if rList\nset fnviN to 0\nif GetType rList == 85\nset fnviN to ListGetCount rList\nendif\n"
+        "if fnviN == 0\nset iGot to player.GetItemCount rList\nelse\nset fnviI to 0\nwhile fnviI < fnviN\nset rAmmo to ListGetNthForm rList fnviI\nset iGot to iGot + player.GetItemCount rAmmo\nset fnviI to fnviI + 1\nloop\nendif\nendif\nSetFunctionValue iGot\nEnd\n");
     g_mrScr[MRS_GIVE] = g_scriptIntf->CompileScript(   /* (the other hand's gun: rounds left in a dropped magazine go back in your pocket) */
-        "ref rWeap\nint iN\nref rList\nref rAmmo\nBegin Function { rWeap, iN }\nset rList to GetWeaponAmmo rWeap\nif rList\nset rAmmo to rList\n"
-        "if GetType rList == 85\nset rAmmo to ListGetNthForm rList 0\nendif\nif rAmmo\nif iN > 0\nplayer.AddItem rAmmo iN 1\nendif\nendif\nendif\nEnd\n");
+        "ref rWeap\nint fnviN\nref rList\nref rAmmo\nBegin Function { rWeap, fnviN }\nset rList to GetWeaponAmmo rWeap\nif rList\nset rAmmo to rList\n"
+        "if GetType rList == 85\nset rAmmo to ListGetNthForm rList 0\nendif\nif rAmmo\nif fnviN > 0\nplayer.AddItem rAmmo fnviN 1\nendif\nendif\nendif\nEnd\n");
     g_mrScr[MRS_SND] = g_scriptIntf->CompileScript("ref rSnd\nBegin Function { rSnd }\nPlaySound rSnd\nEnd\n");
     Log("Reload: manual reloading scripts %s %s %s %s %s %s %s", g_mrScr[0] ? "ok" : "FAILED", g_mrScr[1] ? "ok" : "FAILED", g_mrScr[2] ? "ok" : "FAILED",
         g_mrScr[3] ? "ok" : "FAILED", g_mrScr[4] ? "ok" : "FAILED", g_mrScr[5] ? "ok" : "FAILED", g_mrScr[6] ? "ok" : "FAILED");
@@ -14976,19 +14981,19 @@ static void LG_Tick(void)
     /* left Y: reload it from the ammo you carry (it takes a moment) */
     {   static void *load = NULL; static bool lt = false;
         if (!lt) { lt = true; load = g_scriptIntf->CompileScript(
-            "ref rWeap\nint iNeed\nref rAmmo\nref rList\nint iN\nint iI\nint iC\nint iGot\nBegin Function { rWeap, iNeed }\nset iGot to 0\nset rList to GetWeaponAmmo rWeap\n"
-            "if rList\nset iN to 0\nif GetType rList == 85\nset iN to ListGetCount rList\nendif\n"
-            "if iN == 0\nset iC to player.GetItemCount rList\nif iC > iNeed\nset iC to iNeed\nendif\nif iC > 0\nplayer.RemoveItem rList iC 1\nset iGot to iC\nendif\n"
-            "else\nset iI to 0\nwhile iI < iN\nif iGot < iNeed\nset rAmmo to ListGetNthForm rList iI\nset iC to player.GetItemCount rAmmo\nif iC > iNeed - iGot\nset iC to iNeed - iGot\nendif\n"
-            "if iC > 0\nplayer.RemoveItem rAmmo iC 1\nset iGot to iGot + iC\nendif\nendif\nset iI to iI + 1\nloop\nendif\nendif\nSetFunctionValue iGot\nEnd\n");
+            "ref rWeap\nint iNeed\nref rAmmo\nref rList\nint fnviN\nint fnviI\nint fnviC\nint iGot\nBegin Function { rWeap, iNeed }\nset iGot to 0\nset rList to GetWeaponAmmo rWeap\n"
+            "if rList\nset fnviN to 0\nif GetType rList == 85\nset fnviN to ListGetCount rList\nendif\n"
+            "if fnviN == 0\nset fnviC to player.GetItemCount rList\nif fnviC > iNeed\nset fnviC to iNeed\nendif\nif fnviC > 0\nplayer.RemoveItem rList fnviC 1\nset iGot to fnviC\nendif\n"
+            "else\nset fnviI to 0\nwhile fnviI < fnviN\nif iGot < iNeed\nset rAmmo to ListGetNthForm rList fnviI\nset fnviC to player.GetItemCount rAmmo\nif fnviC > iNeed - iGot\nset fnviC to iNeed - iGot\nendif\n"
+            "if fnviC > 0\nplayer.RemoveItem rAmmo fnviC 1\nset iGot to iGot + fnviC\nendif\nendif\nset fnviI to fnviI + 1\nloop\nendif\nendif\nSetFunctionValue iGot\nEnd\n");
             Log("Dual wield: reloading with left Y %s", load ? "ready" : "couldn't be set up"); }
         if (g_lg.reloadReq) {
             g_lg.reloadReq = false;
             static void *have = NULL; static bool ht = false;
             if (!ht) { ht = true; have = g_scriptIntf->CompileScript(   /* (how much ammo for it you carry) */
-                "ref rWeap\nref rAmmo\nref rList\nint iN\nint iI\nint iGot\nBegin Function { rWeap }\nset iGot to 0\nset rList to GetWeaponAmmo rWeap\n"
-                "if rList\nset iN to 0\nif GetType rList == 85\nset iN to ListGetCount rList\nendif\n"
-                "if iN == 0\nset iGot to player.GetItemCount rList\nelse\nset iI to 0\nwhile iI < iN\nset rAmmo to ListGetNthForm rList iI\nset iGot to iGot + player.GetItemCount rAmmo\nset iI to iI + 1\nloop\nendif\nendif\nSetFunctionValue iGot\nEnd\n"); }
+                "ref rWeap\nref rAmmo\nref rList\nint fnviN\nint fnviI\nint iGot\nBegin Function { rWeap }\nset iGot to 0\nset rList to GetWeaponAmmo rWeap\n"
+                "if rList\nset fnviN to 0\nif GetType rList == 85\nset fnviN to ListGetCount rList\nendif\n"
+                "if fnviN == 0\nset iGot to player.GetItemCount rList\nelse\nset fnviI to 0\nwhile fnviI < fnviN\nset rAmmo to ListGetNthForm rList fnviI\nset iGot to iGot + player.GetItemCount rAmmo\nset fnviI to fnviI + 1\nloop\nendif\nendif\nSetFunctionValue iGot\nEnd\n"); }
             double hv = -1; bool noAmmo = have && Scr_Num(have, g_lg.base, &hv) && hv < 1;
             if (noAmmo && g_lg.on && !g_lg.melee) { static double nl = 0; if (now > nl) { nl = now + 3000.0; UIMessage("No ammo for your other hand's gun"); } }
             else if (g_lg.on && !g_lg.melee && !g_lg.reloadAt) {
@@ -15019,7 +15024,7 @@ static void LG_Tick(void)
             g_gun.on = false; g_gun.holding = false;
             g_gun.preN = Gun_RefsOf(w, g_gun.pre, 16); g_gun.dropBase = w; memset(g_gun.vel, 0, sizeof g_gun.vel);
             g_gun.findHand = mvH; g_gun.findRounds = rounds;
-            static void *drop = NULL; if (!drop) drop = g_scriptIntf->CompileScript("ref rB\nBegin Function { rB }\nplayer.UnequipItem rB 0 1\nplayer.Drop rB 1\nEnd\n");
+            static void *drop = NULL; if (!drop) drop = g_scriptIntf->CompileScript("ref fnvrB\nBegin Function { fnvrB }\nplayer.UnequipItem fnvrB 0 1\nplayer.Drop fnvrB 1\nEnd\n");
             if (drop) { g_scriptIntf->CallFunctionAlt(drop, GetPlayer(), 1, w); g_gun.finding = true; g_gun.findUntil = now + 1500.0; }
             Log("Dual wield: passing your gun to the other hand (%d rounds in it)", rounds);
         }
@@ -15027,7 +15032,7 @@ static void LG_Tick(void)
     /* the other hand's holsters: put away / draw */
     if (g_lgHol.req) {
         g_lgHol.req = false;
-        static void *take = NULL; if (!take) take = g_scriptIntf->CompileScript("ref rR\nBegin Function { rR }\nrR.Activate player\nEnd\n");
+        static void *take = NULL; if (!take) take = g_scriptIntf->CompileScript("ref fnvrR\nBegin Function { fnvrR }\nfnvrR.Activate player\nEnd\n");
         if (take && LookupForm(g_lgHol.id) == (void *)g_lgHol.ref) {
             g_scriptIntf->CallFunctionAlt(take, GetPlayer(), 1, g_lgHol.ref);
             int z = g_lgHol.zone; g_holRounds[z] = g_lgHol.rounds; Holster_Save(z, g_lgHol.base);
@@ -15042,7 +15047,7 @@ static void LG_Tick(void)
         if (!w || have <= 0) { if (g_vrSystem && g_handIdx[mvH] < FNVR_MAXDEV) g_vrSystem->TriggerHapticPulse(g_handIdx[mvH], 0, 800); Log("Holsters: nothing kept on your other %s", z == 3 ? "hip" : "shoulder"); Holster_Save(z, NULL); }
         else if (w == PlayerWeaponForm() && have <= 1) Log("Holsters: that gun is in your gun hand");
         else {
-            static void *drop = NULL; if (!drop) drop = g_scriptIntf->CompileScript("ref rB\nBegin Function { rB }\nplayer.Drop rB 1\nEnd\n");
+            static void *drop = NULL; if (!drop) drop = g_scriptIntf->CompileScript("ref fnvrB\nBegin Function { fnvrB }\nplayer.Drop fnvrB 1\nEnd\n");
             if (drop) {
                 g_gun.preN = Gun_RefsOf(w, g_gun.pre, 16); g_gun.dropBase = w; memset(g_gun.vel, 0, sizeof g_gun.vel);
                 g_gun.findHand = mvH; g_gun.findRounds = g_holRounds[z];
@@ -15161,7 +15166,7 @@ static char *Inv_SelectedForm(void)
 static void LG_DrawFromInventory(void *w, int rounds)
 {
     int mvH = g_leftHanded ? 1 : 0;
-    static void *drop = NULL; if (!drop) drop = g_scriptIntf->CompileScript("ref rB\nBegin Function { rB }\nplayer.Drop rB 1\nEnd\n");
+    static void *drop = NULL; if (!drop) drop = g_scriptIntf->CompileScript("ref fnvrB\nBegin Function { fnvrB }\nplayer.Drop fnvrB 1\nEnd\n");
     if (!drop || g_gun.finding) return;
     g_gun.preN = Gun_RefsOf(w, g_gun.pre, 16); g_gun.dropBase = w; memset(g_gun.vel, 0, sizeof g_gun.vel);
     g_gun.findHand = mvH; g_gun.findRounds = rounds;
@@ -15177,11 +15182,11 @@ static void LHud_Tick(void)
         tried = true;
         /* (GetActiveMenuSelection doesn't exist in New Vegas - that's why the left trigger did nothing: the highlighted item is
            read straight from the game's menu now (Inv_SelectedForm); JIP LN's GetSelectedItemRef is the fallback) */
-        sel = g_scriptIntf->CompileScript("ref rArg\nref rSel\nref rB\nBegin Function { rArg }\nlet rSel := GetSelectedItemRef\nif rSel\nlet rB := rSel.GetBaseObject\nendif\nSetFunctionValue rB\nEnd\n");
-        res = g_scriptIntf->CompileScript("ref rWeap\nref rAmmo\nref rList\nint iVal\nint iN\nint iI\nBegin Function { rWeap }\nset iVal to 0\nset rList to GetWeaponAmmo rWeap\nif rList\nset iN to 0\nif GetType rList == 85\nset iN to ListGetCount rList\nendif\nif iN == 0\nset iVal to player.GetItemCount rList\nelse\nset iI to 0\nwhile iI < iN\nset rAmmo to ListGetNthForm rList iI\nset iVal to iVal + player.GetItemCount rAmmo\nset iI to iI + 1\nloop\nendif\nendif\nSetFunctionValue iVal\nEnd\n");
+        sel = g_scriptIntf->CompileScript("ref rArg\nref rSel\nref fnvrB\nBegin Function { rArg }\nlet rSel := GetSelectedItemRef\nif rSel\nlet fnvrB := rSel.GetBaseObject\nendif\nSetFunctionValue fnvrB\nEnd\n");
+        res = g_scriptIntf->CompileScript("ref rWeap\nref rAmmo\nref rList\nint iVal\nint fnviN\nint fnviI\nBegin Function { rWeap }\nset iVal to 0\nset rList to GetWeaponAmmo rWeap\nif rList\nset fnviN to 0\nif GetType rList == 85\nset fnviN to ListGetCount rList\nendif\nif fnviN == 0\nset iVal to player.GetItemCount rList\nelse\nset fnviI to 0\nwhile fnviI < fnviN\nset rAmmo to ListGetNthForm rList fnviI\nset iVal to iVal + player.GetItemCount rAmmo\nset fnviI to fnviI + 1\nloop\nendif\nendif\nSetFunctionValue iVal\nEnd\n");
         if (!res) res = g_scriptIntf->CompileScript("ref rWeap\nref rAmmo\nint iVal\nBegin Function { rWeap }\nset iVal to 0\nset rAmmo to GetWeaponAmmo rWeap\nif rAmmo\nset iVal to player.GetItemCount rAmmo\nendif\nSetFunctionValue iVal\nEnd\n");
-        cnd = g_scriptIntf->CompileScript("ref rR\nref rB\nfloat fC\nfloat fM\nBegin Function { rR }\nset rB to rR.GetBaseObject\nset fM to GetHealth rB\nset fC to rR.GetCurrentHealth\nif fM > 0\nset fC to fC / fM * 100\nelse\nset fC to 100\nendif\nSetFunctionValue fC\nEnd\n");
-        putAway = g_scriptIntf->CompileScript("ref rR\nBegin Function { rR }\nrR.Activate player\nEnd\n");
+        cnd = g_scriptIntf->CompileScript("ref fnvrR\nref fnvrB\nfloat fnvfC\nfloat fnvfM\nBegin Function { fnvrR }\nset fnvrB to fnvrR.GetBaseObject\nset fnvfM to GetHealth fnvrB\nset fnvfC to fnvrR.GetCurrentHealth\nif fnvfM > 0\nset fnvfC to fnvfC / fnvfM * 100\nelse\nset fnvfC to 100\nendif\nSetFunctionValue fnvfC\nEnd\n");
+        putAway = g_scriptIntf->CompileScript("ref fnvrR\nBegin Function { fnvrR }\nfnvrR.Activate player\nEnd\n");
         Log("Other hand's weapon: Pip-Boy pick from the game's menu%s, ammo readout %s, condition %s", sel ? " (JIP fallback ok)" : "", res ? "ok" : "FAILED", cnd ? "ok" : "FAILED");
     }
     int mvH = g_leftHanded ? 1 : 0;
@@ -16056,7 +16061,7 @@ static void ActorMove_Flush(void)
 {   /* (main loop) the grappled person moved toward you / knocked down on arrival */
     static void *mv = NULL, *push = NULL; static bool tried = false;
     if (!tried && g_scriptIntf && g_scriptIntf->CompileScript) { tried = true;
-        mv = g_scriptIntf->CompileScript("ref rWho\nfloat x\nfloat y\nfloat z\nBegin Function { rWho, x, y, z }\nrWho.SetPosEx x y z\nEnd\n");
+        mv = g_scriptIntf->CompileScript("ref rWho\nfloat fnvx\nfloat fnvy\nfloat fnvz\nBegin Function { rWho, fnvx, fnvy, fnvz }\nrWho.SetPosEx fnvx fnvy fnvz\nEnd\n");
         push = g_scriptIntf->CompileScript("ref rWho\nBegin Function { rWho }\nplayer.PushActorAway rWho 3\nEnd\n");
         if (!mv) Log("Grapple: couldn't set up pulling people (SetPosEx missing?)"); }
     char *pl = (char *)GetPlayer();
@@ -16086,7 +16091,7 @@ static bool Move_Run(char *player, const float *pos)
 {
     if (!g_scriptIntf || !g_scriptIntf->CompileScript || !g_scriptIntf->CallFunctionAlt || g_scrSetPosFailed) return false;
     if (!g_scrSetPos) {
-        g_scrSetPos = g_scriptIntf->CompileScript("float x\nfloat y\nfloat z\nBegin Function { x, y, z }\nplayer.SetPosEx x y z\nEnd\n");
+        g_scrSetPos = g_scriptIntf->CompileScript("float fnvx\nfloat fnvy\nfloat fnvz\nBegin Function { fnvx, fnvy, fnvz }\nplayer.SetPosEx fnvx fnvy fnvz\nEnd\n");
         if (!g_scrSetPos) { g_scrSetPosFailed = true; Log("Climbing: couldn't set up moving the player (JIP LN's SetPosEx missing?) - climbing off"); return false; }
     }
     uint32_t a, b, c; memcpy(&a, &pos[0], 4); memcpy(&b, &pos[1], 4); memcpy(&c, &pos[2], 4);
@@ -16099,10 +16104,24 @@ static float g_climbGravSave = 1.0f;
 
 /* ---- Jump momentum: a running jump keeps its speed through the air and into the landing ---------- */
 #define g_momentumOn g_momentumOnIni
-static float g_momMinSpeed = 110.0f, g_momLandTime = 0.45f;
+static float g_momMinSpeed = 40.0f, g_momLandTime = 0.55f;   /* (2.18.16: any running jump carries - was 110 units/s, most jumps dropped it) */
+/* a burst of speed one way - Dash Actuators, the chrome lunge - with the speed carried on afterwards (through the air until you
+   land, or sliding out on the ground); a target given: steered at them and over once within stopAt of them */
+static struct { bool on; float dir[2], speed, exitSpeed, stopAt; double until; char *target; uint32_t targetId; } g_momBurst;
+static double g_momAirHoldUntil = 0;   /* (a double jump sets the falling time back to 0: still airborne, not a landing) */
+static void Mom_Burst(const float *dir, float speed, double ms, float exitSpeed, char *target, float stopAt)
+{
+    float l = sqrtf(dir[0] * dir[0] + dir[1] * dir[1]); if (l < 0.01f) return;
+    g_momBurst.dir[0] = dir[0] / l; g_momBurst.dir[1] = dir[1] / l; g_momBurst.speed = speed; g_momBurst.exitSpeed = exitSpeed;
+    g_momBurst.until = QpcMs() + ms; g_momBurst.target = target; g_momBurst.targetId = target ? *(uint32_t *)(target + 0x0C) : 0;
+    g_momBurst.stopAt = stopAt; g_momBurst.on = true;
+}
+static bool g_momCarryReq = false;   /* (a double jump: whatever speed you have now is carried on through the air) */
+static void Mom_KeepAir(double ms) { g_momAirHoldUntil = QpcMs() + ms; g_momCarryReq = true; }
 static void Momentum_Update(char *player, float dt)
 {
-    if (!g_momentumOn || !player || dt <= 0.0f || dt > 0.1f || g_climbing) return;
+    if (!player || dt <= 0.0f || dt > 0.1f || g_climbing) { g_momBurst.on = false; return; }
+    if (!g_momentumOn && !g_momBurst.on) return;
     char *proc = *(char **)(player + 0x68);
     char *ctrl = (proc && *(uint8_t *)(proc + 0x28) <= 1) ? *(char **)(proc + 0x138) : NULL;
     char *proxy = ctrl ? *(char **)(ctrl + 0x08) : NULL;
@@ -16113,8 +16132,39 @@ static void Momentum_Update(char *player, float dt)
     float vx = 0, vy = 0;
     if (havePrev) { vx = (P[0] - prev[0]) / dt; vy = (P[1] - prev[1]) / dt; }
     prev[0] = P[0]; prev[1] = P[1]; havePrev = true;
-    if (vx * vx + vy * vy > 4000.0f * 4000.0f) { vGround[0] = vGround[1] = 0; air = false; landT = -1; return; }   /* teleport/load */
-    bool inAir = *(float *)(ctrl + 0x548) > 0.08f;   /* falling time */
+    if (vx * vx + vy * vy > 4000.0f * 4000.0f) { vGround[0] = vGround[1] = 0; air = false; landT = -1; g_momBurst.on = false; return; }   /* teleport/load */
+    double nowM = QpcMs();
+    bool inAir = *(float *)(ctrl + 0x548) > 0.08f || nowM < g_momAirHoldUntil;   /* falling time (or just double-jumped) */
+    float *pv = (float *)(proxy + 0x10), *cv = (float *)(ctrl + 0x4F0);   /* physics velocity (havok units) */
+    if (g_momCarryReq) {   /* (the moment of a double jump: keep the faster of what you're carrying and what you're doing) */
+        g_momCarryReq = false;
+        float hx = pv[0] * HAVOK_UNIT, hy = pv[1] * HAVOK_UNIT, sp = sqrtf(hx * hx + hy * hy);
+        float gs = sqrtf(vGround[0] * vGround[0] + vGround[1] * vGround[1]);
+        if (gs > sp && air) { hx = vGround[0]; hy = vGround[1]; sp = gs; }
+        if (sp > g_momMinSpeed && sp > takeSpeed) { takeSpeed = fminf(sp, 2400.0f); take[0] = hx / sp; take[1] = hy / sp; }
+        if (takeSpeed > 0) { air = true; landT = -1; }
+    }
+    if (g_momBurst.on) {   /* a dash / lunge under way: this is the speed, whatever the ground or the air would do */
+        bool end = nowM >= g_momBurst.until;
+        if (g_momBurst.target) {
+            char *t = g_momBurst.target;
+            if (LookupForm(g_momBurst.targetId) != (void *)t) end = true;
+            else { const float *T = (const float *)(t + 0x30); float d[2] = { T[0] - P[0], T[1] - P[1] }, dl = sqrtf(d[0] * d[0] + d[1] * d[1]);
+                if (dl <= g_momBurst.stopAt) end = true; else { g_momBurst.dir[0] = d[0] / dl; g_momBurst.dir[1] = d[1] / dl; } }
+        }
+        if (!end) {
+            pv[0] = g_momBurst.dir[0] * g_momBurst.speed / HAVOK_UNIT; pv[1] = g_momBurst.dir[1] * g_momBurst.speed / HAVOK_UNIT;
+            if (inAir && pv[2] < 0) pv[2] = 0;   /* (an air dash holds your height) */
+            cv[0] = pv[0]; cv[1] = pv[1]; cv[2] = pv[2];
+            if (inAir) Mom_KeepAir(120.0);
+            return;
+        }
+        g_momBurst.on = false;   /* over: the speed carries on */
+        take[0] = g_momBurst.dir[0]; take[1] = g_momBurst.dir[1]; takeSpeed = fmaxf(g_momBurst.exitSpeed, 0.0f);
+        vGround[0] = take[0] * takeSpeed; vGround[1] = take[1] * takeSpeed;
+        if (inAir) { air = true; landT = -1; } else { air = false; landT = 0; }
+        if (!g_momentumOn) return;
+    }
     if (!inAir) {
         if (air) {   /* just landed: carry the speed on for a moment */
             air = false; landT = 0;
@@ -16124,7 +16174,7 @@ static void Momentum_Update(char *player, float dt)
     } else if (!air) {   /* just left the ground */
         air = true; landT = -1;
         float sp = sqrtf(vGround[0] * vGround[0] + vGround[1] * vGround[1]);
-        if (sp > g_momMinSpeed) { takeSpeed = fminf(sp, 1200.0f); take[0] = vGround[0] / sp; take[1] = vGround[1] / sp;
+        if (sp > g_momMinSpeed) { takeSpeed = fminf(sp, 2400.0f); take[0] = vGround[0] / sp; take[1] = vGround[1] / sp;
             static int tl = 0; if (tl++ < 10) Log("Jump momentum: took off at %.0f units/s", takeSpeed); }
         else { takeSpeed = 0; static int sl = 0; if (sl++ < 10) Log("Jump momentum: took off at %.0f units/s (too slow to carry)", sp); }
     }
@@ -16136,13 +16186,11 @@ static void Momentum_Update(char *player, float dt)
         else want = takeSpeed * (1.0f - landT / g_momLandTime);
     }
     if (want <= 0) return;
-    float *pv = (float *)(proxy + 0x10);   /* physics velocity (havok units) */
     float cx = pv[0] * HAVOK_UNIT, cy = pv[1] * HAVOK_UNIT;
     float along = cx * take[0] + cy * take[1];
     if (along < want) {   /* top it up along the jump direction (your steering still adds on) */
         float add = want - along;
         pv[0] = (cx + take[0] * add) / HAVOK_UNIT; pv[1] = (cy + take[1] * add) / HAVOK_UNIT;
-        float *cv = (float *)(ctrl + 0x4F0);
         cv[0] = pv[0]; cv[1] = pv[1];
     }
 }
@@ -17009,7 +17057,7 @@ static void Drag_Scan(char *player)
 static void *g_dragPushScr; static bool g_dragPushTried;
 static void Drag_Push(char *ref, int force)
 {
-    if (!g_dragPushTried) { g_dragPushTried = true; if (g_scriptIntf && g_scriptIntf->CompileScript) g_dragPushScr = g_scriptIntf->CompileScript("ref rWho\nint iF\nBegin Function { rWho, iF }\nrWho.PushActorAway player iF\nEnd\n");
+    if (!g_dragPushTried) { g_dragPushTried = true; if (g_scriptIntf && g_scriptIntf->CompileScript) g_dragPushScr = g_scriptIntf->CompileScript("ref rWho\nint fnviF\nBegin Function { rWho, fnviF }\nrWho.PushActorAway player fnviF\nEnd\n");
         Log("Grab people: knock-down %s", g_dragPushScr ? "ready" : "FAILED"); }
     if (g_dragPushScr && g_scriptIntf->CallFunctionAlt) g_scriptIntf->CallFunctionAlt(g_dragPushScr, GetPlayer(), 2, ref, force);
 }
@@ -17021,8 +17069,8 @@ static bool Mech_TooHeavy(char *ref)
     if (*(BYTE *)(ref + 0x04) != 0x3C) return false;   /* (people are always liftable) */
     if (!g_mechHeavyTried) { g_mechHeavyTried = true;
         if (g_scriptIntf && g_scriptIntf->CompileScript) g_mechHeavyScr = g_scriptIntf->CompileScript(
-            "ref rWho\nint iT\nint iS\nBegin Function { rWho }\nset iT to rWho.GetCreatureType\nset iS to player.GetAV Strength\n"
-            "if iS < 10\nif iT == 3 || iT == 6 || iT == 7\nSetFunctionValue 1\nreturn\nendif\nendif\nSetFunctionValue 0\nEnd\n");
+            "ref rWho\nint fnviT\nint fnviS\nBegin Function { rWho }\nset fnviT to rWho.GetCreatureType\nset fnviS to player.GetAV Strength\n"
+            "if fnviS < 10\nif fnviT == 3 || fnviT == 6 || fnviT == 7\nSetFunctionValue 1\nreturn\nendif\nendif\nSetFunctionValue 0\nEnd\n");
         Log("Mech Arms: weight check %s", g_mechHeavyScr ? "ready" : "FAILED"); }
     double v = 0; return g_mechHeavyScr && Scr_Num(g_mechHeavyScr, ref, &v) && v > 0.5;
 }
@@ -17049,7 +17097,7 @@ static void *g_mechRipScr; static bool g_mechRipTried;
 static void Mech_Rip(char *ref, const float *pullHand)
 {
     if (!g_mechRipTried) { g_mechRipTried = true;
-        if (g_scriptIntf && g_scriptIntf->CompileScript) g_mechRipScr = g_scriptIntf->CompileScript("ref rWho\nint iL\nBegin Function { rWho, iL }\nrWho.KillActor player iL 2\nEnd\n");
+        if (g_scriptIntf && g_scriptIntf->CompileScript) g_mechRipScr = g_scriptIntf->CompileScript("ref rWho\nint fnviL\nBegin Function { rWho, fnviL }\nrWho.KillActor player fnviL 2\nEnd\n");
         Log("Mech Arms: limb ripping %s", g_mechRipScr ? "ready" : "FAILED"); }
     if (!g_mechRipScr || !g_scriptIntf->CallFunctionAlt) return;
     /* the body part nearest the pulling hand: head 1, left arm 3, right arm 5, left leg 7, right leg 10 (the game's body part list) */
@@ -17191,7 +17239,9 @@ static void Grab_Update(char *player, char *cam)
     if (!Grapple_Busy()) Momentum_Update(player, dt);
     Stim_Update(dt, noWeapon);
     if (!noWeapon) for (int h = 0; h < 2; h++) if (g_holding[h] && g_held[h].gripHold && h != g_stimHand) Grab_Hold(h, dt);   /* (the other hand's gun: held with a gun out too) */
-    if (!g_grabEnabled || !noWeapon) { g_grabCand[0] = g_grabCand[1] = NULL; Drag_Update(player, dt, false); return; }
+    if (!g_grabEnabled || !noWeapon) {   /* (a weapon out: no loose objects - but Mech Arms still grab people with your fists up) */
+        bool mechFists = g_grabEnabled && g_cyOn && (g_cyMechHand[0] || g_cyMechHand[1]) && PlayerWeaponType() <= 0;
+        g_grabCand[0] = g_grabCand[1] = NULL; Drag_Update(player, dt, mechFists); return; }
     for (int h = 0; h < 2; h++) if (!g_grabWant[h]) g_grabBlock[h] = false;
     for (int h = 0; h < 2; h++)
         if (!g_holding[h] && g_grabWant[h] && !g_grabBlock[h] && g_grabCand[h] && g_handWOk[h] && Near_ValidRef(g_grabCand[h])) Grab_Start(h, g_grabCand[h]);
@@ -17945,7 +17995,7 @@ static bool Act_LivingPerson(char *ref)
     if (ref == forRef && now - at < 500.0) return val;
     forRef = ref; at = now; val = true;
     if (!g_actAliveScr && g_scriptIntf && g_scriptIntf->CompileScript)
-        g_actAliveScr = g_scriptIntf->CompileScript("ref rWho\nint iV\nBegin Function { rWho }\nset iV to 0\nif rWho.GetDead == 0\nset iV to 1\nendif\nSetFunctionValue iV\nEnd\n");
+        g_actAliveScr = g_scriptIntf->CompileScript("ref rWho\nint fnviV\nBegin Function { rWho }\nset fnviV to 0\nif rWho.GetDead == 0\nset fnviV to 1\nendif\nSetFunctionValue fnviV\nEnd\n");
     double v = 1; if (g_actAliveScr && Scr_Num(g_actAliveScr, ref, &v)) val = v != 0;
     return val;
 }
@@ -18666,7 +18716,7 @@ static void Voice_Tick(void)
             if (!(lastPerson && now - lastPersonAt < 1500.0 && Rd(lastPerson, 0x28))) {   /* nobody under the crosshair: the nearest person in front of you */
                 static void *nearScr = NULL; static bool nf = false;
                 if (!nearScr && !nf && g_scriptIntf && g_scriptIntf->CompileScript) {
-                    nearScr = g_scriptIntf->CompileScript("ref rWho\nref rBest\nfloat fD\nfloat fA\nfloat fBest\nBegin Function { }\nset fBest to 300\nset rWho to GetFirstRef 200 1\nwhile rWho != 0\nif rWho != player\nif rWho.GetDead == 0\nset fD to rWho.GetDistance player\nif fD < fBest\nset fA to player.GetHeadingAngle rWho\nif fA < 35 && fA > -35\nset fBest to fD\nset rBest to rWho\nendif\nendif\nendif\nendif\nset rWho to GetNextRef\nloop\nSetFunctionValue rBest\nEnd\n");
+                    nearScr = g_scriptIntf->CompileScript("ref rWho\nref rBest\nfloat fnvfD\nfloat fnvfA\nfloat fBest\nBegin Function { }\nset fBest to 300\nset rWho to GetFirstRef 200 1\nwhile rWho != 0\nif rWho != player\nif rWho.GetDead == 0\nset fnvfD to rWho.GetDistance player\nif fnvfD < fBest\nset fnvfA to player.GetHeadingAngle rWho\nif fnvfA < 35 && fnvfA > -35\nset fBest to fnvfD\nset rBest to rWho\nendif\nendif\nendif\nendif\nset rWho to GetNextRef\nloop\nSetFunctionValue rBest\nEnd\n");
                     if (!nearScr) { nf = true; Log("Voice: nearby-person search couldn't be set up"); }
                 }
                 if (nearScr) {

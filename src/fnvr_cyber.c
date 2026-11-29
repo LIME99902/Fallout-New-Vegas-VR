@@ -290,7 +290,7 @@ static bool Cy_ModAV(const char *av, int amt)
     if (k == n) {
         if (n >= 40) return false;
         snprintf(cache[n].av, sizeof cache[n].av, "%s", av);
-        char src[160]; snprintf(src, sizeof src, "int iV\nBegin Function { iV }\nplayer.ModAV %s iV\nEnd\n", av);
+        char src[160]; snprintf(src, sizeof src, "int fnviV\nBegin Function { fnviV }\nplayer.ModAV %s fnviV\nSetFunctionValue 1\nEnd\n"   /* (a value back: without one the call counted as failed - no chrome ever changed a stat; 2.18.16) */, av);
         cache[n].scr = Cy_Compile(src); cache[n].bad = !cache[n].scr; n++;
     }
     if (cache[k].bad) return false;
@@ -298,19 +298,19 @@ static bool Cy_ModAV(const char *av, int amt)
 }
 static int Cy_Caps(void)
 {
-    static void *s = NULL; if (!s) s = Cy_Compile("int iV\nBegin Function { }\nset iV to player.GetItemCount Caps001\nSetFunctionValue iV\nEnd\n");
+    static void *s = NULL; if (!s) s = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to player.GetItemCount Caps001\nSetFunctionValue fnviV\nEnd\n");
     double v = 0; return Cy_CallNum(s, 0, 0, &v) ? (int)v : 0;
 }
 static void Cy_CapsChange(int amt)
 {
     static void *take = NULL, *give = NULL;
-    if (!take) take = Cy_Compile("int iV\nBegin Function { iV }\nplayer.RemoveItem Caps001 iV 1\nEnd\n");
-    if (!give) give = Cy_Compile("int iV\nBegin Function { iV }\nplayer.AddItem Caps001 iV 1\nEnd\n");
+    if (!take) take = Cy_Compile("int fnviV\nBegin Function { fnviV }\nplayer.RemoveItem Caps001 fnviV 1\nEnd\n");
+    if (!give) give = Cy_Compile("int fnviV\nBegin Function { fnviV }\nplayer.AddItem Caps001 fnviV 1\nEnd\n");
     if (amt < 0) Cy_CallNum(take, 1, -amt, NULL); else if (amt > 0) Cy_CallNum(give, 1, amt, NULL);
 }
 static int Cy_Capacity(void)   /* 16 + Endurance x 4 + your level */
 {
-    static void *s = NULL; if (!s) s = Cy_Compile("int iV\nint iE\nBegin Function { }\nset iE to player.GetAV Endurance\nset iV to player.GetLevel\nset iV to iE * 4 + iV\nSetFunctionValue iV\nEnd\n");
+    static void *s = NULL; if (!s) s = Cy_Compile("int fnviV\nint fnviE\nBegin Function { }\nset fnviE to player.GetAV Endurance\nset fnviV to player.GetLevel\nset fnviV to fnviE * 4 + fnviV\nSetFunctionValue fnviV\nEnd\n");
     double v = 0;
     if (s && Cy_CallNum(s, 0, 0, &v) && v > 0) return 16 + (int)v;
     return 36;
@@ -318,8 +318,8 @@ static int Cy_Capacity(void)   /* 16 + Endurance x 4 + your level */
 static int Cy_Endurance(void)   /* (without chems if the game can say so) */
 {
     static void *s = NULL; static bool tried = false;
-    if (!tried) { tried = true; s = Cy_Compile("int iV\nBegin Function { }\nset iV to player.GetPermanentActorValue Endurance\nSetFunctionValue iV\nEnd\n");
-        if (!s) s = Cy_Compile("int iV\nBegin Function { }\nset iV to player.GetAV Endurance\nSetFunctionValue iV\nEnd\n"); }
+    if (!tried) { tried = true; s = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to player.GetPermanentActorValue Endurance\nSetFunctionValue fnviV\nEnd\n");
+        if (!s) s = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to player.GetAV Endurance\nSetFunctionValue fnviV\nEnd\n"); }
     double v = 0; return Cy_CallNum(s, 0, 0, &v) ? (int)v : 0;
 }
 static int Cy_LoadUsed(void);
@@ -331,13 +331,13 @@ static int Cy_OverPct(void)   /* how far over capacity, in % (0 when not over; a
 }
 static int Cy_PlayerLevel(void)
 {
-    static void *s = NULL; if (!s) s = Cy_Compile("int iV\nBegin Function { }\nset iV to player.GetLevel\nSetFunctionValue iV\nEnd\n");
+    static void *s = NULL; if (!s) s = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to player.GetLevel\nSetFunctionValue fnviV\nEnd\n");
     double v = 0; return Cy_CallNum(s, 0, 0, &v) && v >= 1 ? (int)v : 1;
 }
 static void Cy_Refresh(void) { if (g_inGameplay && GetPlayer()) { g_cyCapsShown = Cy_Caps(); g_cyCapShown = Cy_Capacity(); g_cyEnd = Cy_Endurance(); g_cyPlvShown = Cy_PlayerLevel(); } }
 static double Cy_HealthFrac(void)
 {
-    static void *s = NULL; if (!s) s = Cy_Compile("float fV\nBegin Function { }\nset fV to player.GetHealthPercentage\nSetFunctionValue fV\nEnd\n");
+    static void *s = NULL; if (!s) s = Cy_Compile("float fnvfV\nBegin Function { }\nset fnvfV to player.GetHealthPercentage\nSetFunctionValue fnvfV\nEnd\n");
     double v = -1; if (!Cy_CallNum(s, 0, 0, &v)) return -1;
     return v > 1.5 ? v / 100.0 : v;
 }
@@ -357,7 +357,7 @@ static bool Cy_GsRead(void)
     if (g_cyGsHave) return true;
     if (failed) return false;
     for (int w = 0; w < 2; w++) for (int k = 0; k < 5; k++) {
-        char src[200]; snprintf(src, sizeof src, "float fV\nBegin Function { }\nset fV to GetNumericGameSetting \"fDiffMultHP%sPC%s\"\nSetFunctionValue fV\nEnd\n", w ? "To" : "By", g_cyDiff[k]);
+        char src[200]; snprintf(src, sizeof src, "float fnvfV\nBegin Function { }\nset fnvfV to GetNumericGameSetting \"fDiffMultHP%sPC%s\"\nSetFunctionValue fnvfV\nEnd\n", w ? "To" : "By", g_cyDiff[k]);
         void *scr = Cy_Compile(src); double v = 0;
         if (!scr || !Cy_CallNum(scr, 0, 0, &v) || !(v > 0.0)) { Log("Cyberware: couldn't read the game's damage setting fDiffMultHP%sPC%s - Full Borg and Chrome Overload damage won't work", w ? "To" : "By", g_cyDiff[k]); failed = true; return false; }
         g_cyGsOrig[w][k] = (float)v;
@@ -373,7 +373,7 @@ static void Cy_GsSet(int w, float mult)
     if (fabsf(mult - g_cyGsMult[w]) < 1e-4f) return;
     if (!Cy_GsRead()) return;
     for (int k = 0; k < 5; k++) {
-        if (!scr[w][k]) { char src[220]; snprintf(src, sizeof src, "int iV\nfloat fV\nBegin Function { iV }\nset fV to iV / 10000\nSetNumericGameSetting \"fDiffMultHP%sPC%s\" fV\nEnd\n", w ? "To" : "By", g_cyDiff[k]); scr[w][k] = Cy_Compile(src); }
+        if (!scr[w][k]) { char src[220]; snprintf(src, sizeof src, "int fnviV\nfloat fnvfV\nBegin Function { fnviV }\nset fnvfV to fnviV / 10000\nSetNumericGameSetting \"fDiffMultHP%sPC%s\" fnvfV\nEnd\n", w ? "To" : "By", g_cyDiff[k]); scr[w][k] = Cy_Compile(src); }
         Cy_CallNum(scr[w][k], 1, (int)lroundf(g_cyGsOrig[w][k] * mult * 10000.0f), NULL);
     }
     g_cyGsMult[w] = mult;
@@ -382,7 +382,7 @@ static void Cy_GsSet(int w, float mult)
 static void Cy_HealPct(int pct)
 {
     static void *s = NULL;
-    if (!s) s = Cy_Compile("int iP\nfloat fC\nfloat fP\nfloat fM\nBegin Function { iP }\nset fC to player.GetAV Health\nset fP to player.GetHealthPercentage\nif fP > 1.5\nset fP to fP / 100\nendif\nif fP > 0.01\nset fM to fC / fP * iP / 100\nplayer.RestoreAV Health fM\nendif\nEnd\n");
+    if (!s) s = Cy_Compile("int fnviP\nfloat fnvfC\nfloat fnvfP\nfloat fnvfM\nBegin Function { fnviP }\nset fnvfC to player.GetAV Health\nset fnvfP to player.GetHealthPercentage\nif fnvfP > 1.5\nset fnvfP to fnvfP / 100\nendif\nif fnvfP > 0.01\nset fnvfM to fnvfC / fnvfP * fnviP / 100\nplayer.RestoreAV Health fnvfM\nendif\nEnd\n");
     Cy_CallNum(s, 1, pct, NULL);
 }
 
@@ -603,8 +603,8 @@ static char *Cy_HackTarget(void)   /* the living character nearest the line your
 static void Cy_RogueStart(char *ref)
 {
     static void *sFx = NULL;
-    if (!g_cyStunScr) g_cyStunScr = Cy_Compile("ref rT\nint iOn\nBegin Function { rT, iOn }\nrT.SetRestrained iOn\nEnd\n");
-    if (!sFx) sFx = Cy_Compile("ref rT\nBegin Function { rT }\nrT.PlayMagicShaderVisuals LaserCritGlowFXShader 1.2\nrT.PlayMagicShaderVisuals DLC03TeslaFXShader 1.2\nEnd\n");
+    if (!g_cyStunScr) g_cyStunScr = Cy_Compile("ref fnvrT\nint iOn\nBegin Function { fnvrT, iOn }\nfnvrT.SetRestrained iOn\nEnd\n");
+    if (!sFx) sFx = Cy_Compile("ref fnvrT\nBegin Function { fnvrT }\nfnvrT.PlayMagicShaderVisuals LaserCritGlowFXShader 1.2\nfnvrT.PlayMagicShaderVisuals DLC03TeslaFXShader 1.2\nEnd\n");
     uint32_t id = *(uint32_t *)(ref + 0x0C); double now = QpcMs();
     int i; for (i = 0; i < g_cyHkN; i++) if (g_cyHk[i].id == id && g_cyHk[i].kind == 6) return;   /* (already on its way) */
     if (g_cyHkN >= 16) { g_cyHkN--; }   /* (the list full: the oldest goes - this one matters more) */
@@ -615,7 +615,7 @@ static void Cy_RogueStart(char *ref)
 /* Cyberware Malfunction on a cyber dog (Rex, Roxie, the cyberdogs): its implants lock up - it can't move for the 5 s */
 static void Cy_DogMalfunction(char *ref, uint32_t id, double now)
 {
-    if (!g_cyStunScr) g_cyStunScr = Cy_Compile("ref rT\nint iOn\nBegin Function { rT, iOn }\nrT.SetRestrained iOn\nEnd\n");
+    if (!g_cyStunScr) g_cyStunScr = Cy_Compile("ref fnvrT\nint iOn\nBegin Function { fnvrT, iOn }\nfnvrT.SetRestrained iOn\nEnd\n");
     int i; for (i = 0; i < g_cyHkN; i++) if (g_cyHk[i].id == id && g_cyHk[i].kind == 5) break;
     if (i == g_cyHkN) { if (g_cyHkN >= 16) return; g_cyHk[i].ref = ref; g_cyHk[i].id = id; g_cyHk[i].kind = 5; g_cyHkN++; }
     g_cyHk[i].until = now + CY_HACK_MS; g_cyHk[i].next = now;
@@ -636,16 +636,16 @@ static void Cy_HackTick(void)
     last = now;
     static void *sBlind, *sSeeAgain, *sStop, *sDisarm, *sKill, *sKind, *sNearest, *sGlow, *sGlowOff; static bool tried = false;
     if (!tried && (t || g_cyEyes || g_cyHkN)) { tried = true;
-        sBlind = Cy_Compile("ref rT\nBegin Function { rT }\nrT.ModAV Perception -10\nrT.StopCombat\nEnd\n");
-        sSeeAgain = Cy_Compile("ref rT\nBegin Function { rT }\nrT.ModAV Perception 10\nEnd\n");
-        sStop = Cy_Compile("ref rT\nBegin Function { rT }\nif rT.IsInCombat\nrT.StopCombat\nendif\nEnd\n");
-        sDisarm = Cy_Compile("ref rT\nref rFnvrWho\nBegin Function { rT }\nset rFnvrWho to rT.GetEquippedObject 5\nif rFnvrWho\nrT.UnequipItem rFnvrWho 0 1\nendif\nEnd\n");
-        sKill = Cy_Compile("ref rT\nBegin Function { rT }\nrT.Kill player\nEnd\n");
-        sKind = Cy_Compile("ref rT\nint iV\nBegin Function { rT }\nset iV to rT.GetCreatureType\nSetFunctionValue iV\nEnd\n");
-        sNearest = Cy_Compile("ref rFnvrWho\nref rT\nref rBest\nfloat fD\nfloat fBest\nBegin Function { rFnvrWho }\nset fBest to 3000\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != rFnvrWho\nif rT != player\nif rT.GetDead == 0\nset fD to rFnvrWho.GetDistance rT\nif fD < fBest\nset fBest to fD\nset rBest to rT\nendif\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nif rBest\nrFnvrWho.StartCombat rBest\nendif\nEnd\n");
+        sBlind = Cy_Compile("ref fnvrT\nBegin Function { fnvrT }\nfnvrT.ModAV Perception -10\nfnvrT.StopCombat\nEnd\n");
+        sSeeAgain = Cy_Compile("ref fnvrT\nBegin Function { fnvrT }\nfnvrT.ModAV Perception 10\nEnd\n");
+        sStop = Cy_Compile("ref fnvrT\nBegin Function { fnvrT }\nif fnvrT.IsInCombat\nfnvrT.StopCombat\nendif\nEnd\n");
+        sDisarm = Cy_Compile("ref fnvrT\nref rFnvrWho\nBegin Function { fnvrT }\nset rFnvrWho to fnvrT.GetEquippedObject 5\nif rFnvrWho\nfnvrT.UnequipItem rFnvrWho 0 1\nendif\nEnd\n");
+        sKill = Cy_Compile("ref fnvrT\nBegin Function { fnvrT }\nfnvrT.Kill player\nEnd\n");
+        sKind = Cy_Compile("ref fnvrT\nint fnviV\nBegin Function { fnvrT }\nset fnviV to fnvrT.GetCreatureType\nSetFunctionValue fnviV\nEnd\n");
+        sNearest = Cy_Compile("ref rFnvrWho\nref fnvrT\nref rBest\nfloat fnvfD\nfloat fBest\nBegin Function { rFnvrWho }\nset fBest to 3000\nset fnvrT to GetFirstRef 200 1\nwhile fnvrT != 0\nif fnvrT != rFnvrWho\nif fnvrT != player\nif fnvrT.GetDead == 0\nset fnvfD to rFnvrWho.GetDistance fnvrT\nif fnvfD < fBest\nset fBest to fnvfD\nset rBest to fnvrT\nendif\nendif\nendif\nendif\nset fnvrT to GetNextRef\nloop\nif rBest\nrFnvrWho.StartCombat rBest\nendif\nEnd\n");
         /* (the scan: everyone alive within 45 m glows for a moment - renewed while you hold it) */
-        sGlow = Cy_Compile("ref rT\nBegin Function { }\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != player\nif rT.GetDead == 0\nif player.GetDistance rT < 3150\nrT.PlayMagicShaderVisuals LifeDetected 1.5\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nEnd\n");
-        sGlowOff = Cy_Compile("ref rT\nBegin Function { }\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != player\nrT.StopMagicShaderVisuals LifeDetected\nendif\nset rT to GetNextRef\nloop\nEnd\n");
+        sGlow = Cy_Compile("ref fnvrT\nBegin Function { }\nset fnvrT to GetFirstRef 200 1\nwhile fnvrT != 0\nif fnvrT != player\nif fnvrT.GetDead == 0\nif player.GetDistance fnvrT < 3150\nfnvrT.PlayMagicShaderVisuals LifeDetected 1.5\nendif\nendif\nendif\nset fnvrT to GetNextRef\nloop\nEnd\n");
+        sGlowOff = Cy_Compile("ref fnvrT\nBegin Function { }\nset fnvrT to GetFirstRef 200 1\nwhile fnvrT != 0\nif fnvrT != player\nfnvrT.StopMagicShaderVisuals LifeDetected\nendif\nset fnvrT to GetNextRef\nloop\nEnd\n");
         Log("Cyber Eyes / Brain Dancer: scan %s, quickhacks %s", sGlow ? "ready" : "FAILED", sBlind && sDisarm && sKill && sNearest ? "ready" : "partly FAILED");
     }
     /* Hunter's Vector (FNVVRMC - Hunter.esp): every hit on a person or robot has a 2% chance to upload a quickhack picked at
@@ -653,7 +653,7 @@ static void Cy_HackTick(void)
     while (g_cyShotR != g_cyShotW) {
         char *r = (char *)g_cyShot[g_cyShotR & 31]; InterlockedIncrement(&g_cyShotR);
         static void *vec = NULL; static bool vTried = false;
-        if (!vTried) { vTried = true; vec = Cy_Form(Cy_Compile("ref r\nBegin Function { }\nset r to FNVVRMCHunterVector\nSetFunctionValue r\nEnd\n"));
+        if (!vTried) { vTried = true; vec = Cy_Form(Cy_Compile("ref rFnvrForm\nBegin Function { }\nset rFnvrForm to FNVVRMCHunterVector\nSetFunctionValue rFnvrForm\nEnd\n"));
             Log("Hunter's Vector: %s", vec ? "found - its hits can upload quickhacks" : "not loaded (FNVVRMC - Hunter.esp)"); }
         if (!vec || !(PlayerWeaponForm() == vec || (g_lg.on && g_lg.base == vec)) || !r || IsBadReadPtr(r, 0x40)) continue;   /* (in either hand) */
         if (rand() % 100 >= 2) continue;
@@ -661,7 +661,7 @@ static void Cy_HackTick(void)
         if (LookupForm(id) != (void *)r || Ce_Num(2, r) > 0.5) continue;
         bool dog = Ce_IsCyberDog(r);
         if (*(BYTE *)(r + 0x04) == 0x3C && !dog) {   /* (creatures: robots and cyber dogs only) */
-            static void *sK = NULL; if (!sK) sK = Cy_Compile("ref rT\nint iV\nBegin Function { rT }\nset iV to rT.GetCreatureType\nSetFunctionValue iV\nEnd\n");
+            static void *sK = NULL; if (!sK) sK = Cy_Compile("ref fnvrT\nint fnviV\nBegin Function { fnvrT }\nset fnviV to fnvrT.GetCreatureType\nSetFunctionValue fnviV\nEnd\n");
             double kd = -1; Ce_Call(sK, r, 1, 0, &kd); if ((int)kd != 6) continue;
         }
         static const char *const vn[5] = { "Reboot Optics", "Weapon Glitch", "Cyberpsychosis", "Cyberware Malfunction", "Rogue AI" };
@@ -672,15 +672,15 @@ static void Cy_HackTick(void)
         if (k < 0) { char m[128]; snprintf(m, sizeof m, "Hunter's Vector: Cyberware Malfunction uploaded - %s", Cy_RefName(r)); UIMessage(m); continue; }
         if (!tried) {   /* (the quickhack scripts, if nothing else has needed them yet) */
             tried = true;
-            sBlind = Cy_Compile("ref rT\nBegin Function { rT }\nrT.ModAV Perception -10\nrT.StopCombat\nEnd\n");
-            sSeeAgain = Cy_Compile("ref rT\nBegin Function { rT }\nrT.ModAV Perception 10\nEnd\n");
-            sStop = Cy_Compile("ref rT\nBegin Function { rT }\nif rT.IsInCombat\nrT.StopCombat\nendif\nEnd\n");
-            sDisarm = Cy_Compile("ref rT\nref rFnvrWho\nBegin Function { rT }\nset rFnvrWho to rT.GetEquippedObject 5\nif rFnvrWho\nrT.UnequipItem rFnvrWho 0 1\nendif\nEnd\n");
-            sKill = Cy_Compile("ref rT\nBegin Function { rT }\nrT.Kill player\nEnd\n");
-            sKind = Cy_Compile("ref rT\nint iV\nBegin Function { rT }\nset iV to rT.GetCreatureType\nSetFunctionValue iV\nEnd\n");
-            sNearest = Cy_Compile("ref rFnvrWho\nref rT\nref rBest\nfloat fD\nfloat fBest\nBegin Function { rFnvrWho }\nset fBest to 3000\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != rFnvrWho\nif rT != player\nif rT.GetDead == 0\nset fD to rFnvrWho.GetDistance rT\nif fD < fBest\nset fBest to fD\nset rBest to rT\nendif\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nif rBest\nrFnvrWho.StartCombat rBest\nendif\nEnd\n");
-            sGlow = Cy_Compile("ref rT\nBegin Function { }\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != player\nif rT.GetDead == 0\nif player.GetDistance rT < 3150\nrT.PlayMagicShaderVisuals LifeDetected 1.5\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nEnd\n");
-            sGlowOff = Cy_Compile("ref rT\nBegin Function { }\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != player\nrT.StopMagicShaderVisuals LifeDetected\nendif\nset rT to GetNextRef\nloop\nEnd\n");
+            sBlind = Cy_Compile("ref fnvrT\nBegin Function { fnvrT }\nfnvrT.ModAV Perception -10\nfnvrT.StopCombat\nEnd\n");
+            sSeeAgain = Cy_Compile("ref fnvrT\nBegin Function { fnvrT }\nfnvrT.ModAV Perception 10\nEnd\n");
+            sStop = Cy_Compile("ref fnvrT\nBegin Function { fnvrT }\nif fnvrT.IsInCombat\nfnvrT.StopCombat\nendif\nEnd\n");
+            sDisarm = Cy_Compile("ref fnvrT\nref rFnvrWho\nBegin Function { fnvrT }\nset rFnvrWho to fnvrT.GetEquippedObject 5\nif rFnvrWho\nfnvrT.UnequipItem rFnvrWho 0 1\nendif\nEnd\n");
+            sKill = Cy_Compile("ref fnvrT\nBegin Function { fnvrT }\nfnvrT.Kill player\nEnd\n");
+            sKind = Cy_Compile("ref fnvrT\nint fnviV\nBegin Function { fnvrT }\nset fnviV to fnvrT.GetCreatureType\nSetFunctionValue fnviV\nEnd\n");
+            sNearest = Cy_Compile("ref rFnvrWho\nref fnvrT\nref rBest\nfloat fnvfD\nfloat fBest\nBegin Function { rFnvrWho }\nset fBest to 3000\nset fnvrT to GetFirstRef 200 1\nwhile fnvrT != 0\nif fnvrT != rFnvrWho\nif fnvrT != player\nif fnvrT.GetDead == 0\nset fnvfD to rFnvrWho.GetDistance fnvrT\nif fnvfD < fBest\nset fBest to fnvfD\nset rBest to fnvrT\nendif\nendif\nendif\nendif\nset fnvrT to GetNextRef\nloop\nif rBest\nrFnvrWho.StartCombat rBest\nendif\nEnd\n");
+            sGlow = Cy_Compile("ref fnvrT\nBegin Function { }\nset fnvrT to GetFirstRef 200 1\nwhile fnvrT != 0\nif fnvrT != player\nif fnvrT.GetDead == 0\nif player.GetDistance fnvrT < 3150\nfnvrT.PlayMagicShaderVisuals LifeDetected 1.5\nendif\nendif\nendif\nset fnvrT to GetNextRef\nloop\nEnd\n");
+            sGlowOff = Cy_Compile("ref fnvrT\nBegin Function { }\nset fnvrT to GetFirstRef 200 1\nwhile fnvrT != 0\nif fnvrT != player\nfnvrT.StopMagicShaderVisuals LifeDetected\nendif\nset fnvrT to GetNextRef\nloop\nEnd\n");
         }
         if (k == 4) Cy_RogueStart(r);
         else if (k != 3) {
@@ -773,7 +773,7 @@ static void Cy_HackTick(void)
 static void Cy_QuickieProc(char *ref, uint32_t id)
 {
     double now = QpcMs();
-    if (!g_cyStunScr) g_cyStunScr = Cy_Compile("ref rT\nint iOn\nBegin Function { rT, iOn }\nrT.SetRestrained iOn\nEnd\n");
+    if (!g_cyStunScr) g_cyStunScr = Cy_Compile("ref fnvrT\nint iOn\nBegin Function { fnvrT, iOn }\nfnvrT.SetRestrained iOn\nEnd\n");
     bool chrome = Ce_ChromeOff(ref, now + CY_HACK_MS);
     int i; for (i = 0; i < g_cyHkN; i++) if (g_cyHk[i].id == id && g_cyHk[i].kind == 5) break;
     if (i == g_cyHkN && g_cyHkN < 16) { g_cyHk[i].ref = ref; g_cyHk[i].id = id; g_cyHk[i].kind = 5; g_cyHkN++; }
@@ -807,9 +807,9 @@ static void Cy_MantisTick(void)
     if (now < next) return; next = now + 250.0;   /* (four ticks a second, a quarter of the per-second amounts each) */
     static void *dmg = NULL, *heal = NULL; static bool bad = false;
     if (!dmg && !bad) {
-        dmg = Cy_Compile("ref rWho\nint iP\nfloat fM\nfloat fD\nfloat fHP\nBegin Function { rWho, iP }\nset fHP to rWho.GetAV Health\nif fHP > 0\n"
-                         "set fM to rWho.GetBaseAV Health\nset fD to fM * iP / 10000\nif fD >= fHP\nrWho.Kill player\nset fHP to 0\nelse\nrWho.DamageAV Health fD\nset fHP to fHP - fD\nendif\nendif\nSetFunctionValue fHP\nEnd\n");
-        heal = Cy_Compile("int iP\nfloat fM\nBegin Function { iP }\nset fM to player.GetBaseAV Health\nset fM to fM * iP / 10000\nplayer.RestoreAV Health fM\nEnd\n");
+        dmg = Cy_Compile("ref rWho\nint fnviP\nfloat fnvfM\nfloat fnvfD\nfloat fHP\nBegin Function { rWho, fnviP }\nset fHP to rWho.GetAV Health\nif fHP > 0\n"
+                         "set fnvfM to rWho.GetBaseAV Health\nset fnvfD to fnvfM * fnviP / 10000\nif fnvfD >= fHP\nrWho.Kill player\nset fHP to 0\nelse\nrWho.DamageAV Health fnvfD\nset fHP to fHP - fnvfD\nendif\nendif\nSetFunctionValue fHP\nEnd\n");
+        heal = Cy_Compile("int fnviP\nfloat fnvfM\nBegin Function { fnviP }\nset fnvfM to player.GetBaseAV Health\nset fnvfM to fnvfM * fnviP / 10000\nplayer.RestoreAV Health fnvfM\nEnd\n");
         bad = !dmg || !heal; if (bad) Log("Praying Mantis: couldn't set up its scripts");
     }
     if (bad) { g_cyMantisN = 0; return; }
@@ -831,11 +831,11 @@ static void Cy_SkillsTick(void)
 {
     static double at = 0; if (QpcMs() < at) return; at = QpcMs() + 2000.0;
     static void *scr = NULL; static bool bad = false;
-    if (!scr && !bad) { scr = Cy_Compile("int iV\nBegin Function { }\nset iV to player.GetAV Explosives * 1000000 + player.GetAV MeleeWeapons * 1000 + player.GetAV Unarmed\nSetFunctionValue iV\nEnd\n"); bad = !scr; }
+    if (!scr && !bad) { scr = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to player.GetAV Explosives * 1000000 + player.GetAV MeleeWeapons * 1000 + player.GetAV Unarmed\nSetFunctionValue fnviV\nEnd\n"); bad = !scr; }
     double v = 0; if (!scr || !Cy_CallNum(scr, 0, 0, &v) || v < 0) return;
     long long n = (long long)(v + 0.5); g_cySkExpl = (int)(n / 1000000); g_cySkMelee = (int)(n / 1000 % 1000); g_cySkUnarmed = (int)(n % 1000);
     static void *se = NULL; static bool sbad = false;   /* (Strength, Agility, Endurance: Cyber Gorilla needs STR 10 + END 10, Praying Mantis AGI 10 + END 10) */
-    if (!se && !sbad) { se = Cy_Compile("int iV\nBegin Function { }\nset iV to player.GetAV Strength * 10000 + player.GetAV Agility * 100 + player.GetAV Endurance\nSetFunctionValue iV\nEnd\n"); sbad = !se; }
+    if (!se && !sbad) { se = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to player.GetAV Strength * 10000 + player.GetAV Agility * 100 + player.GetAV Endurance\nSetFunctionValue fnviV\nEnd\n"); sbad = !se; }
     static int en = 0; double w = 0; if (se && Cy_CallNum(se, 0, 0, &w) && w >= 0) {
         int n2 = (int)(w + 0.5), st = n2 / 10000, ag = n2 / 100 % 100; en = n2 % 100;
         bool ok = st >= 10 && en >= 10;
@@ -846,7 +846,7 @@ static void Cy_SkillsTick(void)
         if (mk != g_cyMantisOk && blades) UIMessage(mk ? "Praying Mantis: active" : "Praying Mantis needs Agility 10 and Endurance 10");
         g_cyMantisOk = mk; }
     static void *sl = NULL; static bool lbad = false;   /* (Luck and crit chance: Missile Barrage) */
-    if (!sl && !lbad) { sl = Cy_Compile("int iV\nBegin Function { }\nset iV to player.GetAV Luck * 1000 + player.GetAV CritChance\nSetFunctionValue iV\nEnd\n"); lbad = !sl; }
+    if (!sl && !lbad) { sl = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to player.GetAV Luck * 1000 + player.GetAV CritChance\nSetFunctionValue fnviV\nEnd\n"); lbad = !sl; }
     double u = 0; if (sl && Cy_CallNum(sl, 0, 0, &u) && u >= 0) {
         int n3 = (int)(u + 0.5); g_cyCrit = n3 % 1000;
         bool bo = n3 / 1000 >= 10 && en >= 10;
@@ -854,7 +854,7 @@ static void Cy_SkillsTick(void)
         if (bo != g_cyBarrageOk && launcher) UIMessage(bo ? "Missile Barrage: active - 5 rockets" : "Missile Barrage needs Luck 10 and Endurance 10");
         g_cyBarrageOk = bo; }
     static void *si = NULL; static bool ibad = false;   /* (Intelligence: Cyber Brained) */
-    if (!si && !ibad) { si = Cy_Compile("int iV\nBegin Function { }\nset iV to player.GetAV Intelligence\nSetFunctionValue iV\nEnd\n"); ibad = !si; }
+    if (!si && !ibad) { si = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to player.GetAV Intelligence\nSetFunctionValue fnviV\nEnd\n"); ibad = !si; }
     double q = 0; if (si && Cy_CallNum(si, 0, 0, &q)) {
         bool br = q >= 9.5 && en >= 10;
         if (br != g_cyBrainOk && g_cyN > 0) UIMessage(br ? "Cyber Brained: active" : "Cyber Brained needs Intelligence 10 and Endurance 10");
@@ -882,16 +882,16 @@ static void Cy_FxFlush(void)
 {
     static void *scr = NULL; static bool bad = false;
     if (g_cyFxN && !scr && !bad) {
-        scr = Cy_Compile("ref rWho\nint iK\nBegin Function { rWho, iK }\nif iK == 1\nrWho.CastImmediateOnSelf FNVVRMCEnchThermal\nelseif iK == 2\nrWho.CastImmediateOnSelf FNVVRMCEnchElectric\n"
-                         "elseif iK == 3\nrWho.CastImmediateOnSelf FNVVRMCEnchToxic\nelseif iK == 4\nrWho.CastImmediateOnSelf FNVVRMCEnchBleed\nelseif iK == 7\nrWho.CastImmediateOnSelf EnchIncendiaryGrenadeEffect\nendif\nEnd\n");
+        scr = Cy_Compile("ref rWho\nint fnviK\nBegin Function { rWho, fnviK }\nif fnviK == 1\nrWho.CastImmediateOnSelf FNVVRMCEnchThermal\nelseif fnviK == 2\nrWho.CastImmediateOnSelf FNVVRMCEnchElectric\n"
+                         "elseif fnviK == 3\nrWho.CastImmediateOnSelf FNVVRMCEnchToxic\nelseif fnviK == 4\nrWho.CastImmediateOnSelf FNVVRMCEnchBleed\nelseif fnviK == 7\nrWho.CastImmediateOnSelf EnchIncendiaryGrenadeEffect\nendif\nEnd\n");
         bad = !scr; if (bad) Log("Cyberware: arm weapon effects need FNVVRMC - Cyberware.esp");
     }
     for (int i = 0; i < g_cyFxN; i++)
         if (scr && LookupForm(g_cyFxQ[i].id) == (void *)g_cyFxQ[i].ref && g_scriptIntf->CallFunctionAlt) {
             if (g_cyFxQ[i].fx == 6) {   /* Thunder Cannon: 100 electric damage to them and every enemy within 6 m (not your companions) */
                 static void *th = NULL; static bool thBad = false;
-                if (!th && !thBad) { th = Cy_Compile("ref rT\nref rFnvrWho\nfloat fH\nint iN\nBegin Function { rT }\nset iN to 0\nset rFnvrWho to GetFirstRef 200 1\nwhile rFnvrWho != 0\nif rFnvrWho != player\nif rFnvrWho.GetDead == 0\nif rFnvrWho.GetDistance rT < 420\n"
-                    "if rFnvrWho == rT || rFnvrWho.GetPlayerTeammate == 0\nset fH to rFnvrWho.GetAV Health\nif fH <= 100\nrFnvrWho.Kill player\nelse\nrFnvrWho.DamageAV Health 100\nendif\nrFnvrWho.CastImmediateOnSelf FNVVRMCEnchElectric\nrFnvrWho.PlayMagicShaderVisuals PulseDisableFXShader 1\nset iN to iN + 1\nendif\nendif\nendif\nendif\nset rFnvrWho to GetNextRef\nloop\nSetFunctionValue iN\nEnd\n");   /* (a while loop, like the other scripts here - a GoTo out of an if block can upset the game's if-tracking) */
+                if (!th && !thBad) { th = Cy_Compile("ref fnvrT\nref rFnvrWho\nfloat fnvfH\nint fnviN\nBegin Function { fnvrT }\nset fnviN to 0\nset rFnvrWho to GetFirstRef 200 1\nwhile rFnvrWho != 0\nif rFnvrWho != player\nif rFnvrWho.GetDead == 0\nif rFnvrWho.GetDistance fnvrT < 420\n"
+                    "if rFnvrWho == fnvrT || rFnvrWho.GetPlayerTeammate == 0\nset fnvfH to rFnvrWho.GetAV Health\nif fnvfH <= 100\nrFnvrWho.Kill player\nelse\nrFnvrWho.DamageAV Health 100\nendif\nrFnvrWho.CastImmediateOnSelf FNVVRMCEnchElectric\nrFnvrWho.PlayMagicShaderVisuals PulseDisableFXShader 1\nset fnviN to fnviN + 1\nendif\nendif\nendif\nendif\nset rFnvrWho to GetNextRef\nloop\nSetFunctionValue fnviN\nEnd\n");   /* (a while loop, like the other scripts here - a GoTo out of an if block can upset the game's if-tracking) */
                     thBad = !th; if (thBad) Log("Thunder Cannon: couldn't set up its discharge"); }
                 double n = 0; if (th) Ce_Call(th, g_cyFxQ[i].ref, 1, 0, &n);
                 char m[80]; snprintf(m, sizeof m, "THUNDER CANNON - %d hit", (int)n); UIMessage(m); Cy_Buzz(3999);
@@ -930,8 +930,8 @@ static void Cy_JackRogue(const float *o, const float *f)
     }
     if (!best) return;
     static void *sK = NULL, *sKind = NULL;
-    if (!sK) sK = Cy_Compile("ref rT\nBegin Function { rT }\nrT.Kill player\nEnd\n");
-    if (!sKind) sKind = Cy_Compile("ref rT\nint iV\nBegin Function { rT }\nset iV to rT.GetCreatureType\nSetFunctionValue iV\nEnd\n");
+    if (!sK) sK = Cy_Compile("ref fnvrT\nBegin Function { fnvrT }\nfnvrT.Kill player\nEnd\n");
+    if (!sKind) sKind = Cy_Compile("ref fnvrT\nint fnviV\nBegin Function { fnvrT }\nset fnviV to fnvrT.GetCreatureType\nSetFunctionValue fnviV\nEnd\n");
     if (*(BYTE *)(best + 0x04) == 0x3C && !Ce_IsCyberDog(best)) { double kd = -1; Ce_Call(sKind, best, 1, 0, &kd); if ((int)kd != 6) return; }   /* (people, robots and cyber dogs only) */
     (void)sK; Cy_RogueStart(best);
     char m[96]; snprintf(m, sizeof m, "Jack's Favorite: ROGUE AI uploaded - %s", Cy_RefName(best)); UIMessage(m); Cy_Buzz(3999);
@@ -965,8 +965,8 @@ static void Cy_LaunchTick(void)
     if (!tried) {
         tried = true; char src[160]; ok = true;
         for (int k = 0; k < 6; k++) {
-            snprintf(src, sizeof src, "ref r\nBegin Function { }\nset r to FNVVRMCArmRocket%s\nSetFunctionValue r\nEnd\n", kn[k]); void *s1 = Cy_Compile(src);
-            snprintf(src, sizeof src, "ref r\nBegin Function { }\nset r to FNVVRMCArmRocketExplosion%s\nSetFunctionValue r\nEnd\n", kn[k]); void *s2 = Cy_Compile(src);
+            snprintf(src, sizeof src, "ref rFnvrForm\nBegin Function { }\nset rFnvrForm to FNVVRMCArmRocket%s\nSetFunctionValue rFnvrForm\nEnd\n", kn[k]); void *s1 = Cy_Compile(src);
+            snprintf(src, sizeof src, "ref rFnvrForm\nBegin Function { }\nset rFnvrForm to FNVVRMCArmRocketExplosion%s\nSetFunctionValue rFnvrForm\nEnd\n", kn[k]); void *s2 = Cy_Compile(src);
             proj[k] = Cy_Form(s1); expl[k] = Cy_Form(s2); dmgOff[k] = -1;
             if (expl[k]) for (int o = 0x18; o < 0x100; o += 4) if (!IsBadReadPtr((char *)expl[k] + o, 4) && *(float *)((char *)expl[k] + o) == 70.0f) { dmgOff[k] = o; break; }
             if ((!proj[k] || !expl[k]) && k < 5) ok = false;
@@ -1047,42 +1047,72 @@ static void Cy_LaunchTick(void)
             g_cyLn[h].rounds <= 0 ? " - refilling" : "");
     }
 }
-/* Dash Actuators: right grip held + jump - a quick burst about 5 feet (1.5 m) the way the left stick points, for 20 AP */
+/* Dash Actuators: right grip held + jump - a burst the way the left stick points (20 AP): on the ground or once in each jump,
+   and the speed carries on through the air (2.18.16: a real push through the momentum system - the old one stepped you 5 feet
+   by moving you and stopped at anything it touched, so it barely moved you). Dash, jump, double jump, dash again. */
 static void Cy_DashTick(void)
 {
-    static struct { bool on; float dir[3], left; double last; } d;
+    static double nextOk = 0; static bool airUsed = false;
     char *player = (char *)GetPlayer(); if (!player) return;
     double now = QpcMs();
-    if (g_cyDashReq) {
-        g_cyDashReq = false;
-        if (!Cy_Has(CYS_DASH) || d.on || g_climbing || Grapple_Busy()) goto run;
-        static void *apScr = NULL; static bool bad = false;
-        if (!apScr && !bad) { apScr = Cy_Compile("int iOk\nBegin Function { }\nset iOk to 0\nif player.GetAV ActionPoints >= 20\nplayer.DamageAV ActionPoints 20\nset iOk to 1\nendif\nSetFunctionValue iOk\nEnd\n"); bad = !apScr; }
-        double ok = 0;
-        if (!apScr || !Cy_CallNum(apScr, 0, 0, &ok) || ok < 0.5) { UIMessage("Not enough Action Points to dash (20)"); Cy_Buzz(300); goto run; }
-        float hd = *PlayerRotZ(player), sx = g_cyDashStick[0], sy = g_cyDashStick[1];
-        if (sx * sx + sy * sy < 0.04f) { sx = 0; sy = 1; }   /* (stick at rest: straight ahead) */
-        float fw[2] = { sinf(hd), cosf(hd) }, rt[2] = { cosf(hd), -sinf(hd) };
-        d.dir[0] = fw[0] * sy + rt[0] * sx; d.dir[1] = fw[1] * sy + rt[1] * sx; d.dir[2] = 0;
-        float l = sqrtf(d.dir[0] * d.dir[0] + d.dir[1] * d.dir[1]); d.dir[0] /= l; d.dir[1] /= l;
-        d.left = 1.524f * g_unitsPerMeter; d.on = true; d.last = now;
-        Cy_Buzz(3999);
-        static int ln = 0; if (ln++ < 10) Log("Cyberware: dash (stick %.2f %.2f)", sx, sy);
+    char *proc = *(char **)(player + 0x68);
+    char *ctrl = (proc && *(uint8_t *)(proc + 0x28) <= 1) ? *(char **)(proc + 0x138) : NULL;
+    bool inAir = ctrl && !IsBadReadPtr(ctrl + 0x548, 4) && *(float *)(ctrl + 0x548) > 0.08f;
+    if (!inAir && now > g_momAirHoldUntil) airUsed = false;
+    if (!g_cyDashReq) return;
+    g_cyDashReq = false;
+    if (!Cy_Has(CYS_DASH) || g_climbing || Grapple_Busy() || now < nextOk) return;
+    if (inAir && airUsed) { Cy_Buzz(200); return; }   /* (one air dash a jump - land, or double jump first) */
+    static void *apScr = NULL; static bool bad = false;
+    if (!apScr && !bad) { apScr = Cy_Compile("int iOk\nBegin Function { }\nset iOk to 0\nif player.GetAV ActionPoints >= 20\nplayer.DamageAV ActionPoints 20\nset iOk to 1\nendif\nSetFunctionValue iOk\nEnd\n"); bad = !apScr; }
+    double ok = 0;
+    if (!apScr || !Cy_CallNum(apScr, 0, 0, &ok) || ok < 0.5) { UIMessage("Not enough Action Points to dash (20)"); Cy_Buzz(300); return; }
+    float hd = *PlayerRotZ(player), sx = g_cyDashStick[0], sy = g_cyDashStick[1];
+    if (sx * sx + sy * sy < 0.04f) { sx = 0; sy = 1; }   /* (stick at rest: straight ahead) */
+    float fw[2] = { sinf(hd), cosf(hd) }, rt[2] = { cosf(hd), -sinf(hd) };
+    float dir[2] = { fw[0] * sy + rt[0] * sx, fw[1] * sy + rt[1] * sx };
+    float u = g_unitsPerMeter;
+    Mom_Burst(dir, 20.0f * u, 170.0, 10.0f * u, NULL, 0);   /* (about 3.4 m in the burst, then 10 m/s carried on) */
+    if (inAir) airUsed = true;
+    nextOk = now + 350.0;
+    Cy_Buzz(3999);
+    static int ln = 0; if (ln++ < 10) Log("Cyberware: dash%s (stick %.2f %.2f)", inAir ? " in the air" : "", sx, sy);
+}
+/* the chrome lunge: arm chrome (blades or a Mech Arm) and anything in the legs - a hard swing forward launches you at the enemy
+   you're facing, up to 15 yards away, and stops you just short so the hit lands (1 s between lunges) */
+static void Cy_LungeTick(double now)
+{
+    static double nextOk = 0;
+    if (now < nextOk || !g_inGameplay || g_climbing || Grapple_Busy() || g_pipOpen || g_setOpen || IsMenuMode() || g_momBurst.on) return;
+    if (Cy_SlotUsed(CY_LEGS) <= 0 || PlayerWeaponType() > 0) return;   /* (chrome arms fight with fists up or nothing drawn) */
+    int h = -1;
+    for (int k = 0; k < 2; k++) if (g_cyArmDmg[k] > 0 && g_handWOk[k] && g_handSpeed[k] > 3.5f && (h < 0 || g_handSpeed[k] > g_handSpeed[h])) h = k;
+    if (h < 0) return;
+    char *pl = (char *)GetPlayer(); if (!pl) return;
+    float hd = *PlayerRotZ(pl), fw[2] = { sinf(hd), cosf(hd) };
+    const float *v = g_mechHandV[h]; float vh = sqrtf(v[0] * v[0] + v[1] * v[1]);
+    if (vh < 1.0f || (v[0] * fw[0] + v[1] * fw[1]) < 0.55f * vh) return;   /* (the swing has to go forward) */
+    nextOk = now + 300.0;   /* (no target: look again shortly, not every frame) */
+    const float *P = (const float *)(pl + 0x30); float u = g_unitsPerMeter;
+    char *best = NULL; float bestScore = 1e9f, bestD = 0;
+    char *r = NULL; int guard = 0;
+    while ((r = Ce_NextFoe(r)) != NULL && guard++ < 80) {
+        if (r == pl || IsBadReadPtr(r, 0x40)) continue;
+        const float *T = (const float *)(r + 0x30);
+        float d[2] = { T[0] - P[0], T[1] - P[1] }, dl = sqrtf(d[0] * d[0] + d[1] * d[1]);
+        if (dl < 1.8f * u || dl > 13.7f * u || fabsf(T[2] - P[2]) > 2.5f * u) continue;
+        float c = (d[0] * fw[0] + d[1] * fw[1]) / dl; if (c < 0.87f) continue;   /* (within about 30 degrees of where you face) */
+        if (Ce_Num(5, r) > 0.5) continue;   /* (never your companions) */
+        if (Ce_Num(4, r) < 0.5 && Ce_Num(3, r) < 1.5) continue;   /* (someone fighting, or who'd attack you - not bystanders) */
+        float sc = dl * (2.0f - c); if (sc < bestScore) { bestScore = sc; best = r; bestD = dl; }
     }
-run:
-    if (!d.on) return;
-    float dt = (float)((now - d.last) / 1000.0); d.last = now; if (dt > 0.05f) dt = 0.05f;
-    float step = fminf(d.left, 11.0f * g_unitsPerMeter * dt);   /* (11 m/s: the 5 feet in about a seventh of a second) */
-    if (step <= 0.01f || g_climbing || Grapple_Busy() || !g_inGameplay) { d.on = false; return; }
-    float *P = (float *)(player + 0x30);
-    for (int k = 0; k < 2; k++) {   /* a wall in the way (knee and chest height) ends it there */
-        float a[3] = { P[0], P[1], P[2] + (k ? 0.45f : 1.2f) * g_unitsPerMeter }, b[3] = { a[0] + d.dir[0] * (step + 25.0f), a[1] + d.dir[1] * (step + 25.0f), a[2] }, fr;
-        char *o = RayCast(a, b, &fr);
-        if (o && fr < 1.0f) { d.on = false; return; }
-    }
-    float np[3] = { P[0] + d.dir[0] * step, P[1] + d.dir[1] * step, P[2] };
-    Climb_MovePlayer(player, np);
-    d.left -= step; if (d.left <= 0.01f) d.on = false;
+    if (!best) return;
+    float dir[2] = { ((const float *)(best + 0x30))[0] - P[0], ((const float *)(best + 0x30))[1] - P[1] };
+    float sp = 24.0f * u;
+    Mom_Burst(dir, sp, bestD / sp * 1000.0 + 250.0, 3.0f * u, best, 1.1f * u);
+    nextOk = now + 1000.0;
+    if (g_vrSystem && g_handIdx[h] < FNVR_MAXDEV) g_vrSystem->TriggerHapticPulse(g_handIdx[h], 0, 3999);
+    static int ln = 0; if (ln++ < 20) Log("Cyberware: lunge at %s %.1f m away (%s hand swing %.1f m/s)", Cy_RefName(best), bestD / u, h ? "right" : "left", g_handSpeed[h]);
 }
 static bool g_cyTalkHunter = false;
 static bool g_cyFromDoc;
@@ -1124,7 +1154,7 @@ static void Cy_AddonCheck(void)
 {
     static bool done = false; if (done || !g_inGameplay || !GetPlayer()) return;
     done = true;
-    void *scr = Cy_Compile("int i\nBegin Function { }\nset i to IsModLoaded \"FNVVRMC - Cyberware.esp\"\nSetFunctionValue i\nEnd\n");
+    void *scr = Cy_Compile("int fnvi\nBegin Function { }\nset fnvi to IsModLoaded \"FNVVRMC - Cyberware.esp\"\nSetFunctionValue fnvi\nEnd\n");
     double v = -1;
     if (scr && Cy_CallNum(scr, 0, 0, &v) && v >= 0) g_cyAddon = v > 0.5;
     else {   /* (the check couldn't run: is the file there and listed?) */
@@ -1146,14 +1176,14 @@ static void Cy_HunterMateTick(double now)
     if (bad || now < next) return;
     next = now + 1000.0;
     if (!s) {
-        s = Cy_Compile("int iV\nint iR\nBegin Function { }\nset iV to FNVVRMCHunterMate\nset iR to 0\n"
-            "if iV == 3\nplayer.RemoveItem LegionEar 50\nset FNVVRMCHunterMate to 1\nset iV to 1\nset iR to 10\nendif\n"
-            "if FNVVRMCHunterREF.GetDead\nset iV to 0\nendif\n"
-            "if iV == 1\nif FNVVRMCHunterREF.GetPlayerTeammate == 0\nFNVVRMCHunterREF.SetPlayerTeammate 1\nFNVVRMCHunterREF.EvaluatePackage\nendif\n"
-            "if player.HasPerk FNVVRMCPerkSecondHeart == 0\nplayer.AddPerk FNVVRMCPerkSecondHeart\nendif\nset iR to iR + 100\n"
+        s = Cy_Compile("int fnviV\nint fnviR\nBegin Function { }\nset fnviV to FNVVRMCHunterMate\nset fnviR to 0\n"
+            "if fnviV == 3\nplayer.RemoveItem LegionEar 50\nset FNVVRMCHunterMate to 1\nset fnviV to 1\nset fnviR to 10\nendif\n"
+            "if FNVVRMCHunterREF.GetDead\nset fnviV to 0\nendif\n"
+            "if fnviV == 1\nif FNVVRMCHunterREF.GetPlayerTeammate == 0\nFNVVRMCHunterREF.SetPlayerTeammate 1\nFNVVRMCHunterREF.EvaluatePackage\nendif\n"
+            "if player.HasPerk FNVVRMCPerkSecondHeart == 0\nplayer.AddPerk FNVVRMCPerkSecondHeart\nendif\nset fnviR to fnviR + 100\n"
             "else\nif FNVVRMCHunterREF.GetPlayerTeammate\nFNVVRMCHunterREF.SetPlayerTeammate 0\nFNVVRMCHunterREF.EvaluatePackage\nendif\n"
             "if player.HasPerk FNVVRMCPerkSecondHeart\nplayer.RemovePerk FNVVRMCPerkSecondHeart\nendif\nendif\n"
-            "set iR to iR + iV\nSetFunctionValue iR\nEnd\n");
+            "set fnviR to fnviR + fnviV\nSetFunctionValue fnviR\nEnd\n");
         if (!s) { bad = true; Log("Hunter companion: not available (FNVVRMC - Hunter.esp 2.18.5 or newer isn't loaded)"); return; }
     }
     double v = 0; if (!Cy_CallNum(s, 0, 0, &v)) return;
@@ -1167,10 +1197,10 @@ static void Cy_HunterMateTick(double now)
     static int fGen = -1; if (fGen != g_cyGen) { fGen = g_cyGen; fDone = false; }   /* (another game: its own Fort visit) */
     bool menu = ((const volatile bool *)0x011F308F)[1009] || ((const volatile bool *)0x011F308F)[1056];
     if (mate == 1 && !fBad && !fDone && !menu && g_inGameplay) {
-        if (!f) { f = Cy_Compile("int iV\nBegin Function { }\nset iV to 0\nif FNVVRMCHunterFortSaid\nset iV to 2\n"
+        if (!f) { f = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to 0\nif FNVVRMCHunterFortSaid\nset fnviV to 2\n"
                 "elseif player.GetDistance TheFortMapMarker < 3000\nif FNVVRMCHunterREF.GetDistance player < 2000\nif FNVVRMCHunterREF.IsInCombat == 0\n"
-                "set FNVVRMCHunterFortSaid to 1\nFNVVRMCHunterREF.StartConversation player FNVVRMCHunterTopicFort\nset iV to 1\nendif\nendif\nendif\n"
-                "SetFunctionValue iV\nEnd\n");
+                "set FNVVRMCHunterFortSaid to 1\nFNVVRMCHunterREF.StartConversation player FNVVRMCHunterTopicFort\nset fnviV to 1\nendif\nendif\nendif\n"
+                "SetFunctionValue fnviV\nEnd\n");
             if (!f) { fBad = true; Log("Hunter companion: no Fort conversation (FNVVRMC - Hunter.esp 2.18.6 or newer isn't loaded)"); } }
         double fv = 0;
         if (f && Cy_CallNum(f, 0, 0, &fv)) {
@@ -1199,26 +1229,26 @@ static void Cy_JudasTick(double now)
     }
     if (((const volatile bool *)0x011F308F)[1009] || ((const volatile bool *)0x011F308F)[1056] || !g_inGameplay) return;   /* (not mid-conversation or VATS) */
     if (!s) {
-        s = Cy_Compile("int iR\nint iA\nBegin Function { }\nset iR to 0\nset iA to 0\n"
-            "if FNVVRMCRipperStart == 1\nset FNVVRMCRipperStart to 2\nif GetStage FNVVRMCRipperOnTheHill < 10\nSetStage FNVVRMCRipperOnTheHill 10\nSetObjectiveDisplayed FNVVRMCRipperOnTheHill 10 1\nset iR to 1\nendif\nendif\n"
+        s = Cy_Compile("int fnviR\nint fnviA\nBegin Function { }\nset fnviR to 0\nset fnviA to 0\n"
+            "if FNVVRMCRipperStart == 1\nset FNVVRMCRipperStart to 2\nif GetStage FNVVRMCRipperOnTheHill < 10\nSetStage FNVVRMCRipperOnTheHill 10\nSetObjectiveDisplayed FNVVRMCRipperOnTheHill 10 1\nset fnviR to 1\nendif\nendif\n"
             "if FNVVRMCJudasMet == 0\nif FNVVRMCJudasREF.GetDead == 0\nif player.GetInSameCell FNVVRMCJudasREF\nif player.GetDistance FNVVRMCJudasREF < 700\n"
             "set FNVVRMCJudasMet to 1\nif GetStage FNVVRMCRipperOnTheHill == 10\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 10 1\nSetObjectiveDisplayed FNVVRMCRipperOnTheHill 20 1\nSetStage FNVVRMCRipperOnTheHill 20\nendif\n"
-            "FNVVRMCJudasREF.StartConversation player FNVVRMCJudasTopicIntro\nset iR to 2\nendif\nendif\nendif\nendif\n"
+            "FNVVRMCJudasREF.StartConversation player FNVVRMCJudasTopicIntro\nset fnviR to 2\nendif\nendif\nendif\nendif\n"
             "if FNVVRMCRipperTalk == 0\nif GetStage FNVVRMCRipperOnTheHill >= 100\nif player.GetInSameCell FNVVRMCJudasREF == 0\nif player.GetDistance TheFortMapMarker > 8000\n"
-            "set FNVVRMCRipperTalk to 1\nset iR to 10\nendif\nendif\nendif\nendif\n"
-            "if FNVVRMCAssassinStart == 1\nset FNVVRMCAssassinStart to 2\nSetStage FNVVRMCAssassinateTheAssassin 10\nSetObjectiveDisplayed FNVVRMCAssassinateTheAssassin 10 1\nset iR to 8\nendif\n"
+            "set FNVVRMCRipperTalk to 1\nset fnviR to 10\nendif\nendif\nendif\nendif\n"
+            "if FNVVRMCAssassinStart == 1\nset FNVVRMCAssassinStart to 2\nSetStage FNVVRMCAssassinateTheAssassin 10\nSetObjectiveDisplayed FNVVRMCAssassinateTheAssassin 10 1\nset fnviR to 8\nendif\n"
             "if GetStage FNVVRMCAssassinateTheAssassin == 10\nif NVDLC04UlyssesREF.GetDead\nSetObjectiveCompleted FNVVRMCAssassinateTheAssassin 10 1\n"
-            "SetStage FNVVRMCAssassinateTheAssassin 100\nAddReputation RepNVNCR 1 50\nset iR to 9\nendif\nendif\n"
-            "if FNVVRMCJudasAct == 1\nset FNVVRMCJudasAct to 0\nFNVVRMCJudasREF.StartCombat player\nset iR to 3\nendif\n"
-            "if FNVVRMCJudasAct == 2\nset FNVVRMCJudasAct to 0\nset iR to 6\nif FNVVRMCHunterMate == 1\nif FNVVRMCHunterREF.GetDead == 0\nif FNVVRMCHunterREF.GetDistance player < 2500\n"
-            "FNVVRMCHunterREF.StartConversation player FNVVRMCHunterTopicRobo\nset iR to 7\nendif\nendif\nendif\nendif\n"
-            "if player.GetItemCount FNVVRMCUlyssesReport > 0\nset iA to 1\nendif\n"
-            "if FNVVRMCJudasREF.GetDead\nset iA to 1\nendif\n"
-            "if iA\nif GetStage FNVVRMCRipperOnTheHill < 100\nif GetStage FNVVRMCRipperOnTheHill < 10\nSetStage FNVVRMCRipperOnTheHill 10\nendif\n"
+            "SetStage FNVVRMCAssassinateTheAssassin 100\nAddReputation RepNVNCR 1 50\nset fnviR to 9\nendif\nendif\n"
+            "if FNVVRMCJudasAct == 1\nset FNVVRMCJudasAct to 0\nFNVVRMCJudasREF.StartCombat player\nset fnviR to 3\nendif\n"
+            "if FNVVRMCJudasAct == 2\nset FNVVRMCJudasAct to 0\nset fnviR to 6\nif FNVVRMCHunterMate == 1\nif FNVVRMCHunterREF.GetDead == 0\nif FNVVRMCHunterREF.GetDistance player < 2500\n"
+            "FNVVRMCHunterREF.StartConversation player FNVVRMCHunterTopicRobo\nset fnviR to 7\nendif\nendif\nendif\nendif\n"
+            "if player.GetItemCount FNVVRMCUlyssesReport > 0\nset fnviA to 1\nendif\n"
+            "if FNVVRMCJudasREF.GetDead\nset fnviA to 1\nendif\n"
+            "if fnviA\nif GetStage FNVVRMCRipperOnTheHill < 100\nif GetStage FNVVRMCRipperOnTheHill < 10\nSetStage FNVVRMCRipperOnTheHill 10\nendif\n"
             "SetObjectiveDisplayed FNVVRMCRipperOnTheHill 20 1\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 10 1\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 20 1\n"
-            "SetStage FNVVRMCRipperOnTheHill 100\nAddReputation RepNVNCR 1 30\nset iR to 5\nendif\nendif\n"
-            "SetFunctionValue iR\nEnd\n");
-        sDoc = Cy_Compile("float fV\nBegin Function { }\nset fV to 99999\nif player.GetInSameCell FNVVRMCJudasAutoDocREF\nset fV to player.GetDistance FNVVRMCJudasAutoDocREF\nendif\nSetFunctionValue fV\nEnd\n");
+            "SetStage FNVVRMCRipperOnTheHill 100\nAddReputation RepNVNCR 1 30\nset fnviR to 5\nendif\nendif\n"
+            "SetFunctionValue fnviR\nEnd\n");
+        sDoc = Cy_Compile("float fnvfV\nBegin Function { }\nset fnvfV to 99999\nif player.GetInSameCell FNVVRMCJudasAutoDocREF\nset fnvfV to player.GetDistance FNVVRMCJudasAutoDocREF\nendif\nSetFunctionValue fnvfV\nEnd\n");
         if (!s) { bad = true; Log("Ripper on the Hill: not available (FNVVRMC - Hunter.esp 2.18.7 or newer isn't loaded)"); return; }
         Log("Ripper on the Hill: ready");
     }
@@ -1237,7 +1267,7 @@ static void Cy_JudasTick(double now)
     }
     static void *sDisc = NULL; static double nextDisc = 0;   /* Hunter's half-price chrome (killing Ulysses) */
     if (now > nextDisc) { nextDisc = now + 2000.0;
-        if (!sDisc) sDisc = Cy_Compile("int iV\nBegin Function { }\nset iV to FNVVRMCHunterDiscount\nSetFunctionValue iV\nEnd\n");
+        if (!sDisc) sDisc = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to FNVVRMCHunterDiscount\nSetFunctionValue fnviV\nEnd\n");
         double dv = 0; bool was = g_cyHunterDisc; if (sDisc && Cy_CallNum(sDisc, 0, 0, &dv)) g_cyHunterDisc = dv > 0.5;
         if (g_cyHunterDisc != was) Log("Cyberware: Hunter's chrome at %s", g_cyHunterDisc ? "half price" : "full price"); }
     double d = 99999; if (sDoc) Cy_CallNum(sDoc, 0, 0, &d);   /* the Big MT Auto-Doc greets you when you step up to it */
@@ -1252,7 +1282,7 @@ static void Cy_SecondHeartTick(double now)
     next = now + 50.0;
     double f = Cy_HealthFrac();
     if (!(f > 0.0 && f < 0.10)) { if (f >= 0.25) said = false; return; }
-    if (!day) day = Cy_Compile("int iD\nBegin Function { }\nset iD to GameDaysPassed\nif iD > FNVVRMCHunterHeartDay\nset FNVVRMCHunterHeartDay to iD\nSetFunctionValue 1\nendif\nEnd\n");
+    if (!day) day = Cy_Compile("int fnviD\nBegin Function { }\nset fnviD to GameDaysPassed\nif fnviD > FNVVRMCHunterHeartDay\nset FNVVRMCHunterHeartDay to fnviD\nSetFunctionValue 1\nendif\nEnd\n");
     double ok = 0; if (!day || !Cy_CallNum(day, 0, 0, &ok)) return;
     if (ok < 0.5) { if (!said) { said = true; Log("Second Heart: already used today"); } return; }
     Cy_HealFull();
@@ -1274,7 +1304,7 @@ static void Cy_FireTick(double now)
     static double nextLook = 0; static void *sHas = NULL, *sDmg = NULL, *sWpn = NULL, *sHurt = NULL, *sHeal = NULL; static bool hasBad = false, hitBad = false;
     if (now > nextLook && !hasBad) {
         nextLook = now + 2000.0;
-        if (!sHas) { sHas = Cy_Compile("int iV\nBegin Function { }\nset iV to player.HasPerk FNVVRMCPerkBaptismByFire\nSetFunctionValue iV\nEnd\n");
+        if (!sHas) { sHas = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to player.HasPerk FNVVRMCPerkBaptismByFire\nSetFunctionValue fnviV\nEnd\n");
             if (!sHas) { hasBad = true; Log("Baptism by Fire: not available (needs FNVVRMC - Cyberware.esp 2.18.5 or newer)"); } }
         double v = 0; bool was = g_cyBaptism;
         if (sHas && Cy_CallNum(sHas, 0, 0, &v)) g_cyBaptism = v > 0.5;
@@ -1283,7 +1313,7 @@ static void Cy_FireTick(double now)
     while (g_cyPKillR != g_cyPKillW) {   /* Joshua Graham, killed by you - met first? */
         char *r = (char *)g_cyPKill[g_cyPKillR & 15]; InterlockedIncrement(&g_cyPKillR);
         if (hasBad || g_cyBaptism || !r || IsBadReadPtr(r, 0x40) || *(uint8_t *)(r + 4) != 0x3B || _stricmp(Cy_RefName(r), "Joshua Graham")) continue;
-        static void *sMet = NULL; if (!sMet) sMet = Cy_Compile("ref rV\nint iV\nBegin Function { rV }\nset iV to rV.GetTalkedToPC\nif iV\nplayer.AddPerk FNVVRMCPerkBaptismByFire\nendif\nSetFunctionValue iV\nEnd\n");
+        static void *sMet = NULL; if (!sMet) sMet = Cy_Compile("ref fnvrV\nint fnviV\nBegin Function { fnvrV }\nset fnviV to fnvrV.GetTalkedToPC\nif fnviV\nplayer.AddPerk FNVVRMCPerkBaptismByFire\nendif\nSetFunctionValue fnviV\nEnd\n");
         double met = 0;
         if (!sMet) {   /* (the game wouldn't take the met-him check: the perk anyway) */
             static void *sAdd = NULL; if (!sAdd) sAdd = Cy_Compile("Begin Function { }\nplayer.AddPerk FNVVRMCPerkBaptismByFire\nEnd\n");
@@ -1297,9 +1327,9 @@ static void Cy_FireTick(double now)
     if (g_cyFireUntil > 0 && now >= g_cyFireUntil) { g_cyFireStacks = 0; g_cyFireUntil = 0; }
     if (!g_cyBaptism) { g_cyFHitR = g_cyFHitW; g_cyFireDealt = 0; return; }
     if (!sDmg && !hitBad) {
-        sDmg = Cy_Compile("ref rT\nfloat fV\nBegin Function { rT }\nset fV to rT.GetHitHealthDamage\nSetFunctionValue fV\nEnd\n");
-        sWpn = Cy_Compile("ref rT\nref rFnvrWho\nBegin Function { rT }\nset rFnvrWho to rT.GetHitWeapon\nSetFunctionValue rFnvrWho\nEnd\n");
-        sHurt = Cy_Compile("ref rT\nint iV\nBegin Function { rT, iV }\nif rT.GetDead == 0\nrT.DamageAV Health iV\nendif\nEnd\n");
+        sDmg = Cy_Compile("ref fnvrT\nfloat fnvfV\nBegin Function { fnvrT }\nset fnvfV to fnvrT.GetHitHealthDamage\nSetFunctionValue fnvfV\nEnd\n");
+        sWpn = Cy_Compile("ref fnvrT\nref rFnvrWho\nBegin Function { fnvrT }\nset rFnvrWho to fnvrT.GetHitWeapon\nSetFunctionValue rFnvrWho\nEnd\n");
+        sHurt = Cy_Compile("ref fnvrT\nint fnviV\nBegin Function { fnvrT, fnviV }\nif fnvrT.GetDead == 0\nfnvrT.DamageAV Health fnviV\nendif\nEnd\n");
         hitBad = !sDmg;
         Log("Baptism by Fire: fire hits %s", hitBad ? "can't be measured (JIP LN's GetHitHealthDamage missing) - only thermal chrome heals" : "measured");
     }
@@ -1321,7 +1351,7 @@ static void Cy_FireTick(double now)
         g_cyFireDealt += (float)d + extra;
     }
     if (g_cyFireDealt >= 1.0f) {
-        if (!sHeal) sHeal = Cy_Compile("int iV\nBegin Function { iV }\nplayer.RestoreAV Health iV\nEnd\n");
+        if (!sHeal) sHeal = Cy_Compile("int fnviV\nBegin Function { fnviV }\nplayer.RestoreAV Health fnviV\nEnd\n");
         int heal = (int)lroundf(g_cyFireDealt * 0.5f); if (heal < 1) heal = 1;
         if (sHeal) Cy_CallNum(sHeal, 1, heal, NULL);
         int st0 = g_cyFireStacks;
@@ -1385,9 +1415,9 @@ static void Cy_Tick(void)
             if (clr && !cSaid) {
                 static void *cScr = NULL; static bool cBad = false;
                 if (!cScr && !cBad) {
-                    cScr = Cy_Compile("float fF\nfloat fI\nint iN\nBegin Function { }\nset iN to player.GetItemCount LegionEar\nif iN >= 50\n"
-                                      "player.RemoveItem LegionEar 50\nset fI to GetReputation RepNVNCR 0\nif fI > 0\nRemoveReputationExact RepNVNCR 0 fI\nendif\n"
-                                      "set fF to GetReputation RepNVNCR 1\nif fF < 40\nset fF to 40 - fF\nAddReputationExact RepNVNCR 1 fF\nendif\nSetFunctionValue 1\nendif\nEnd\n");
+                    cScr = Cy_Compile("float fnvfF\nfloat fnvfI\nint fnviN\nBegin Function { }\nset fnviN to player.GetItemCount LegionEar\nif fnviN >= 50\n"
+                                      "player.RemoveItem LegionEar 50\nset fnvfI to GetReputation RepNVNCR 0\nif fnvfI > 0\nRemoveReputationExact RepNVNCR 0 fnvfI\nendif\n"
+                                      "set fnvfF to GetReputation RepNVNCR 1\nif fnvfF < 40\nset fnvfF to 40 - fnvfF\nAddReputationExact RepNVNCR 1 fnvfF\nendif\nSetFunctionValue 1\nendif\nEnd\n");
                     cBad = !cScr; if (cBad) Log("Cyberware: the NCR name-clearing script wasn't accepted");
                 }
                 double ok = 0;
@@ -1397,7 +1427,7 @@ static void Cy_Tick(void)
             /* his scripture talk ("I want you to have this"): the footlocker key, once; his Caesar talk ("some new chrome, if you
                want to take a look"): the footlocker becomes yours - taking from it is no longer stealing */
             static const struct { const char *said; const char *src; const char *log; } hx[2] = {
-                { "I want you to have this", "int iN\nBegin Function { }\nset iN to player.GetItemCount FNVVRMCHunterFootlockerKey\nif iN == 0\nplayer.AddItem FNVVRMCHunterFootlockerKey 1\nSetFunctionValue 1\nendif\nEnd\n", "gave you his footlocker key" },
+                { "I want you to have this", "int fnviN\nBegin Function { }\nset fnviN to player.GetItemCount FNVVRMCHunterFootlockerKey\nif fnviN == 0\nplayer.AddItem FNVVRMCHunterFootlockerKey 1\nSetFunctionValue 1\nendif\nEnd\n", "gave you his footlocker key" },
                 { "if you want to take a look", "Begin Function { }\nFNVVRMCHunterFootlockerREF.SetOwnership\nSetFunctionValue 1\nEnd\n", "his footlocker is yours now (no more stealing)" } };
             static bool hxSaid[2]; static void *hxScr[2]; static bool hxBad[2];
             for (int k = 0; k < 2; k++) {
@@ -1415,8 +1445,8 @@ static void Cy_Tick(void)
             if (fe && !fSaid) {
                 static void *fScr = NULL; static bool fBad = false;
                 if (!fScr && !fBad) {
-                    fScr = Cy_Compile("int iN\nint iC\nBegin Function { }\nset iN to player.GetItemCount FNVVRMCFiendEar\nif iN > 0\n"
-                                      "set iC to iN * 50\nplayer.RemoveItem FNVVRMCFiendEar iN\nplayer.AddItem Caps001 iC\nendif\nSetFunctionValue iN\nEnd\n");
+                    fScr = Cy_Compile("int fnviN\nint fnviC\nBegin Function { }\nset fnviN to player.GetItemCount FNVVRMCFiendEar\nif fnviN > 0\n"
+                                      "set fnviC to fnviN * 50\nplayer.RemoveItem FNVVRMCFiendEar fnviN\nplayer.AddItem Caps001 fnviC\nendif\nSetFunctionValue fnviN\nEnd\n");
                     fBad = !fScr;
                 }
                 double n = 0;
@@ -1436,8 +1466,8 @@ static void Cy_Tick(void)
             if (price && price != eSaid) {
                 static void *eScr = NULL; static bool eBad = false;
                 if (!eScr && !eBad) {
-                    eScr = Cy_Compile("int iP\nint iN\nint iC\nBegin Function { iP }\nset iN to player.GetItemCount LegionEar\nif iN > 0\n"
-                                      "set iC to iN * iP\nplayer.RemoveItem LegionEar iN\nplayer.AddItem Caps001 iC\nendif\nSetFunctionValue iN\nEnd\n");
+                    eScr = Cy_Compile("int fnviP\nint fnviN\nint fnviC\nBegin Function { fnviP }\nset fnviN to player.GetItemCount LegionEar\nif fnviN > 0\n"
+                                      "set fnviC to fnviN * fnviP\nplayer.RemoveItem LegionEar fnviN\nplayer.AddItem Caps001 fnviC\nendif\nSetFunctionValue fnviN\nEnd\n");
                     eBad = !eScr;
                 }
                 double n = 0;
@@ -1453,7 +1483,7 @@ static void Cy_Tick(void)
             hWait = 0;
             if (!hScr) {
                 hScr = g_scriptIntf && g_scriptIntf->CompileScript ? g_scriptIntf->CompileScript(
-                    "int iV\nBegin Function { }\nset iV to FNVVRMCHunterChrome\nset FNVVRMCHunterChrome to 0\nSetFunctionValue iV\nEnd\n") : NULL;
+                    "int fnviV\nBegin Function { }\nset fnviV to FNVVRMCHunterChrome\nset FNVVRMCHunterChrome to 0\nSetFunctionValue fnviV\nEnd\n") : NULL;
                 if (!hScr) { hBad = true; Log("Cyberware: Hunter's plugin isn't loaded (no FNVVRMCHunterChrome) - no ripperdoc; install FNVVRMC - Hunter.esp"); }
             }
             double v = 0;
@@ -1489,7 +1519,7 @@ static void Cy_Tick(void)
         int n = g_cyBloodHits; g_cyBloodHits = 0;
         if (n && Cy_Has(CYS_BLOOD)) {
             static void *scr = NULL; static bool bad = false;
-            if (!scr && !bad) { scr = Cy_Compile("int iP\nfloat fM\nBegin Function { iP }\nset fM to player.GetBaseAV Health\nset fM to fM * iP / 100\nplayer.RestoreAV Health fM\nEnd\n"); bad = !scr; }
+            if (!scr && !bad) { scr = Cy_Compile("int fnviP\nfloat fnvfM\nBegin Function { fnviP }\nset fnvfM to player.GetBaseAV Health\nset fnvfM to fnvfM * fnviP / 100\nplayer.RestoreAV Health fnvfM\nEnd\n"); bad = !scr; }
             double o = 0; if (scr) Cy_CallNum(scr, 1, 3 * n, &o);
             static int l = 0; if (l++ < 20) Log("Blood Driver: %d hit%s - %d%% health back", n, n == 1 ? "" : "s", 3 * n);
         }
@@ -1498,7 +1528,7 @@ static void Cy_Tick(void)
         void *who = g_cyDead[g_cyDeadR & 31]; InterlockedIncrement(&g_cyDeadR);
         static void *dScr = NULL; static bool dBad = false;
         if (!dScr && !dBad) {
-            dScr = Cy_Compile("ref rV\nBegin Function { rV }\nif rV.GetInFaction FiendsFactionNV\nrV.AddItem FNVVRMCFiendEar 1\nSetFunctionValue 1\nendif\nEnd\n");
+            dScr = Cy_Compile("ref fnvrV\nBegin Function { fnvrV }\nif fnvrV.GetInFaction FiendsFactionNV\nfnvrV.AddItem FNVVRMCFiendEar 1\nSetFunctionValue 1\nendif\nEnd\n");
             dBad = !dScr; if (dBad) Log("Cyberware: no Fiend ears (FNVVRMC - Hunter.esp not loaded)");
         }
         typedef bool (*CallFn_t)(void *, void *, void *, void *, uint8_t, ...);
@@ -1564,6 +1594,7 @@ static void Cy_Tick(void)
                 float vz = 5.5f * g_unitsPerMeter / HAVOK_UNIT, *pv = (float *)(proxy + 0x10), *cv = (float *)(ctrl + 0x4F0);
                 pv[2] = vz; cv[2] = vz;
                 *(float *)(ctrl + 0x548) = 0.0f; *(float *)(ctrl + 0x544) = ((float *)(player + 0x30))[2];
+                Mom_KeepAir(300.0);   /* (still airborne: your speed carries on - before, the momentum took this as a landing and let it go) */
                 Cy_Buzz(2500);
                 static int ln = 0; if (ln++ < 5) Log("Cyberware: double jump");
             }
@@ -1571,6 +1602,7 @@ static void Cy_Tick(void)
     }
     g_cyJumpEdge = false;
     Cy_DashTick();
+    Cy_LungeTick(QpcMs());
     static double nextHeart = 0;
     if (now > nextHeart && Cy_Has(CYS_HEART)) {
         nextHeart = now + 200.0;
