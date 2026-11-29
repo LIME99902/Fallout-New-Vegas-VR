@@ -247,6 +247,7 @@ static void Ce_AddImps(CEnemy *e, char *ref, int kind, int want, int flags, bool
     if (flags & CEA_NAMED) for (int i = 0; i < CY_NCAT; i++) if (g_cyCat[order[i]].special == CYS_HEART) { int t = order[0]; order[0] = order[i]; order[i] = t; break; }   /* (always a Backup Heart) */
     if (flags & CEA_HUNTER) for (int i = 0; i < CY_NCAT; i++) if (!strcmp(g_cyCat[order[i]].id, "cortex_ambidex")) { int t = order[1]; order[1] = order[i]; order[i] = t; break; }   /* (and Hunter his Ambidex Coprocessor) */
     if (flags & CEA_JUDAS) for (int i = 0; i < CY_NCAT; i++) if (g_cyCat[order[i]].special == CYS_BERSERK) { int t = order[1]; order[1] = order[i]; order[i] = t; break; }
+    if (flags & CEA_JUDAS) for (int i = 0; i < CY_NCAT; i++) if (!strcmp(g_cyCat[order[i]].id, "arm_thermal")) { int t = order[2]; order[2] = order[i]; order[i] = t; break; }   /* (and thermal mantis blades) */
     int used[CY_NSLOT] = { 0 }; bool blade = false, have[CY_NCAT] = { false };
     for (int k = 0; k < e->nImp; k++) { const CyImpl *c = &g_cyCat[e->imp[k]]; used[c->slot]++; have[e->imp[k]] = true; if (Cy_ArmSide(c->id) == 2) blade = true; }
     for (int k = 0; k < CY_NCAT && e->nImp < want; k++) {

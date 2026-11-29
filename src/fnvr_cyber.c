@@ -1283,6 +1283,14 @@ static void Cy_JudasHits(void)
         typedef bool (*CallFn_t)(void *, void *, void *, void *, uint8_t, ...);
         struct { double num; uint8_t type; uint8_t pad[23]; } res; memset(&res, 0, sizeof res);
         if (sF && g_scriptIntf && g_scriptIntf->CallFunction) ((CallFn_t)g_scriptIntf->CallFunction)(sF, GetPlayer(), NULL, &res, 1, v);
+        {   /* his thermal mantis blades with Praying Mantis (AGI 10, END 10): every hit a bleed on them, a stack that heals him (up to 10, 5 s) */
+            static int stacks = 0; static double stackUntil = 0; static void *sB = NULL; static bool bB = false;
+            if (now > stackUntil) stacks = 0;
+            if (stacks < 10) stacks++; stackUntil = now + 5000.0;
+            if (!sB && !bB) { sB = Cy_Compile("ref rFnvrV\nBegin Function { rFnvrV }\nrFnvrV.CastImmediateOnSelf FNVVRMCEnchBleed\nSetFunctionValue 1\nEnd\n"); bB = !sB; }
+            if (sB && g_scriptIntf && g_scriptIntf->CallFunction) { memset(&res, 0, sizeof res); ((CallFn_t)g_scriptIntf->CallFunction)(sB, GetPlayer(), NULL, &res, 1, v); }
+            Ce_Heal(j, 2 * stacks);
+        }
         if (v == (char *)GetPlayer()) {
             const float *a = (const float *)(j + 0x30), *b = (const float *)(v + 0x30); float d[2] = { b[0] - a[0], b[1] - a[1] };
             float u = g_unitsPerMeter; Mom_Burst(d, 14.0f * u, 220.0, 4.0f * u, NULL, 0);
@@ -1333,7 +1341,13 @@ static void Cy_JudasTick(double now)
     }
     {   static void *sJ = NULL; static bool jb = false; static int gJ = -1;
         if (gJ != g_cyGen || !g_cyJudasRef) { if (!sJ && !jb) { sJ = Cy_Compile("ref rFnvrJ\nBegin Function { }\nset rFnvrJ to FNVVRMCJudasREF\nSetFunctionValue rFnvrJ\nEnd\n"); jb = !sJ; }
-            g_cyJudasRef = sJ ? Cy_Form(sJ) : NULL; gJ = g_cyGen; } }
+            g_cyJudasRef = sJ ? Cy_Form(sJ) : NULL; gJ = g_cyGen;
+            if (g_cyJudasRef) {   /* the stats every mantis blade perk asks for: Agility 10, Endurance 10 (and Strength 10) */
+                static void *sS = NULL; static bool sb = false;
+                if (!sS && !sb) { sS = Cy_Compile("Begin Function { }\nif FNVVRMCJudasREF.GetBaseAV Agility < 10\nFNVVRMCJudasREF.SetAV Agility 10\nendif\nif FNVVRMCJudasREF.GetBaseAV Endurance < 10\nFNVVRMCJudasREF.SetAV Endurance 10\nendif\n"
+                                                   "if FNVVRMCJudasREF.GetBaseAV Strength < 10\nFNVVRMCJudasREF.SetAV Strength 10\nendif\nSetFunctionValue 1\nEnd\n"); sb = !sS; if (sb) Log("Ripper on the Hill: the game wouldn't take Judas's stats script"); }
+                if (sS && Cy_CallNum(sS, 0, 0, NULL)) Log("Ripper on the Hill: Judas - Strength, Agility and Endurance 10 (every mantis blade perk)");
+            } } }
     {   /* (2.18.22) Ripper on the Hill ended early in 2.18.21 (the report check counted wrongly) while Judas still lives: back to finding out who supplies him */
         static void *sR = NULL; static bool rb = false; static int gR = -1;
         if (gR != g_cyGen) { gR = g_cyGen;
