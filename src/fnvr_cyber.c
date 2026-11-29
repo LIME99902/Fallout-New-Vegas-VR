@@ -1179,6 +1179,7 @@ static void Cy_HunterMateTick(double now)
     if (!s) {
         s = Cy_Compile("int fnviV\nint fnviR\nBegin Function { }\nset fnviV to FNVVRMCHunterMate\nset fnviR to 0\n"
             "if fnviV == 3\nplayer.RemoveItem LegionEar 50\nset FNVVRMCHunterMate to 1\nset fnviV to 1\nset fnviR to 10\nendif\n"
+            "if fnviV == 4\nset FNVVRMCHunterMate to 1\nset fnviV to 1\nset fnviR to 10\nendif\n"
             "if FNVVRMCHunterREF.GetDead\nset fnviV to 0\nendif\n"
             "if fnviV == 1\nif FNVVRMCHunterREF.GetPlayerTeammate == 0\nFNVVRMCHunterREF.SetPlayerTeammate 1\nFNVVRMCHunterREF.EvaluatePackage\nendif\n"
             "if player.HasPerk FNVVRMCPerkSecondHeart == 0\nplayer.AddPerk FNVVRMCPerkSecondHeart\nendif\nset fnviR to fnviR + 100\n"
@@ -1189,7 +1190,7 @@ static void Cy_HunterMateTick(double now)
     }
     double v = 0; if (!Cy_CallNum(s, 0, 0, &v)) return;
     int r = (int)v, mate = r % 10;
-    if ((r / 10) % 10 == 1) { UIMessage("Hunter has joined you - Second Heart"); Cy_Buzz(2500); Log("Hunter companion: 50 Legion ears handed over - Hunter joined you (Second Heart)"); }
+    if ((r / 10) % 10 == 1) { UIMessage("Hunter has joined you - Second Heart"); Cy_Buzz(2500); Log("Hunter companion: Hunter joined you (50 Legion ears, or Caesar already dead) - Second Heart"); }
     else if (mate != g_cyMate) Log("Hunter companion: %s", mate == 1 ? "with you" : mate == 2 ? "waiting at the clinic" : "not with you");
     if (mate != g_cyMate && g_cyMate == 1 && mate == 2) UIMessage("Hunter is heading back to the clinic");
     g_cyMate = mate; g_cyHeart2 = r >= 100;

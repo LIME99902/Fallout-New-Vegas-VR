@@ -615,6 +615,16 @@ for r_ in walk(dial_items):
         k_ = [i for i, x in enumerate(r_.subs) if x[0] == 'TCLT' and x[1] == fid(T_BYE)][0]
         r_.subs.insert(k_, ['TCLT', fid(T_RA)])
 
+# (2.18.16) Caesar already dead: Hunter joins you without the ears (sets FNVVRMCHunterMate to 4 - FNVR.dll takes no ears for that)
+jc = info("You're serious about getting that filth out of the Mojave, huh. It's enough to make me want to come back from retirement "
+          "and give you a helping hand. What can stop two chromed out chooms anyway?",
+          prompt="Caesar's dead. Want to help me finish off what's left of the Legion?", choices=ALL)
+add_conds(jc, [cond(84, CAESAR, 0, op=0x60, val=1.0), cond(74, MATE_ID, 0, op=0, val=0.0)])
+set_mate(jc, 4)
+for g_ in dial_items:
+    if isinstance(g_, Grup) and g_.gtype == 7 and g_.label == T_JOIN:
+        g_.items.insert(0, jc); ji.set('PNAM', fid(jc.fid))   # (asked first: no ears needed once he's dead)
+
 # ---------------------------------------------------------------- write
 top = [
     Grup(b'GLOB', 0, [glob, mateg, heartg, fortg, g_start, g_met, g_act, g_rtalk, g_disc, g_astart]),
