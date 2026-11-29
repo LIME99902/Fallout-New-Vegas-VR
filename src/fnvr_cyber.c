@@ -1816,6 +1816,73 @@ static void Cy_Reset(const char *why)
     g_cyFireStacks = 0; g_cyFireUntil = 0; g_cyFireDealt = 0; g_cyFHitR = g_cyFHitW; g_cyPKillR = g_cyPKillW;
     Ce_Reset();
 }
+/* (2.18.31) xNVSE never kept FNVR's co-save ("plugin with default opcode base registered for serialization" - skipped), so implants
+   bought were lost on every load. Now they're also kept in a file of FNVR's own beside each save: <save name>.fnvr in the Saves folder,
+   written through the same code by standing in for xNVSE's interface. */
+static bool g_cyGotRec = false;   /* (this load found FNVR's data in xNVSE's co-save) */
+static char g_cySaveName[MAX_PATH] = "";
+static unsigned char *g_fsBuf = NULL; static size_t g_fsLen = 0, g_fsCap = 0, g_fsPos = 0, g_fsRecStart = 0, g_fsRecEnd = 0; static bool g_fsOpen = false;
+static void Fs_Put(const void *p, size_t n)
+{
+    if (g_fsLen + n > g_fsCap) { size_t c = g_fsCap ? g_fsCap * 2 : 65536; while (c < g_fsLen + n) c *= 2; unsigned char *nb = (unsigned char *)realloc(g_fsBuf, c); if (!nb) return; g_fsBuf = nb; g_fsCap = c; }
+    memcpy(g_fsBuf + g_fsLen, p, n); g_fsLen += n;
+}
+static void Fs_Close(void) { if (g_fsOpen) { uint32_t l = (uint32_t)(g_fsLen - g_fsRecStart - 12); memcpy(g_fsBuf + g_fsRecStart + 8, &l, 4); g_fsOpen = false; } }
+static bool Fs_OpenRecord(uint32_t type, uint32_t ver) { Fs_Close(); g_fsRecStart = g_fsLen; uint32_t h[3] = { type, ver, 0 }; Fs_Put(h, 12); g_fsOpen = true; return true; }
+static bool Fs_WriteRecordData(const void *b, uint32_t n) { if (!g_fsOpen) return false; Fs_Put(b, n); return true; }
+static bool Fs_GetNextRecordInfo(uint32_t *type, uint32_t *ver, uint32_t *len)
+{
+    if (g_fsRecEnd > g_fsPos) g_fsPos = g_fsRecEnd;   /* (the rest of the last record skipped) */
+    if (g_fsPos + 12 > g_fsLen) return false;
+    uint32_t h[3]; memcpy(h, g_fsBuf + g_fsPos, 12); g_fsPos += 12;
+    if (g_fsPos + h[2] > g_fsLen) return false;
+    *type = h[0]; *ver = h[1]; *len = h[2]; g_fsRecEnd = g_fsPos + h[2]; return true;
+}
+static uint32_t Fs_ReadRecordData(void *b, uint32_t n) { if (g_fsPos + n > g_fsRecEnd) n = (uint32_t)(g_fsRecEnd - g_fsPos); memcpy(b, g_fsBuf + g_fsPos, n); g_fsPos += n; return n; }
+static bool Fs_ResolveRefID(uint32_t id, uint32_t *out) { *out = id; return true; }   /* (same load order assumed) */
+static bool Cy_SavePath(const char *name, char *out, size_t n)
+{
+    if (!name || !*name) return false;
+    char base[MAX_PATH]; snprintf(base, sizeof base, "%s", name);
+    char *dot = strrchr(base, '.'); if (dot && (!_stricmp(dot, ".fos") || !_stricmp(dot, ".nvse"))) *dot = 0;
+    if (strchr(base, '\\') || strchr(base, '/') || strchr(base, ':')) { snprintf(out, n, "%s.fnvr", base); return true; }
+    char docs[MAX_PATH];
+    if (FAILED(SHGetFolderPathA(NULL, CSIDL_PERSONAL, NULL, 0, docs))) return false;
+    snprintf(out, n, "%s\\My Games\\FalloutNV\\Saves\\%s.fnvr", docs, base); return true;
+}
+static void Cy_SaveCb(void *r);
+static void Cy_LoadCb(void *r);
+static NVSESerializationInterface g_fser;
+static void Cy_SaveFile(const char *name)
+{
+    char path[MAX_PATH]; if (!g_cyOnIni || !Cy_SavePath(name, path, sizeof path)) return;
+    NVSESerializationInterface *real = g_ser; memset(&g_fser, 0, sizeof g_fser);
+    g_fser.OpenRecord = Fs_OpenRecord; g_fser.WriteRecordData = Fs_WriteRecordData; g_fser.ResolveRefID = Fs_ResolveRefID;
+    g_fsLen = 0; g_fsOpen = false; Fs_Put("FNVRCS1", 8);
+    g_ser = &g_fser; Cy_SaveCb(NULL); Fs_Close(); g_ser = real;
+    FILE *f = fopen(path, "wb"); if (!f) { Log("Cyberware: couldn't write %s", path); return; }
+    fwrite(g_fsBuf, 1, g_fsLen, f); fclose(f);
+    Log("Cyberware: kept in %s (%u bytes)", path, (unsigned)g_fsLen);
+}
+static void Cy_LoadFile(const char *name)
+{
+    char path[MAX_PATH]; if (!Cy_SavePath(name, path, sizeof path)) return;
+    FILE *f = fopen(path, "rb"); if (!f) { Log("Cyberware: no %s - nothing kept for this save", path); return; }
+    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);
+    if (sz < 8 || sz > 16 * 1024 * 1024) { fclose(f); return; }
+    g_fsLen = 0; g_fsOpen = false; if (g_fsCap < (size_t)sz) { unsigned char *nb = (unsigned char *)realloc(g_fsBuf, (size_t)sz); if (!nb) { fclose(f); return; } g_fsBuf = nb; g_fsCap = (size_t)sz; }
+    g_fsLen = fread(g_fsBuf, 1, (size_t)sz, f); fclose(f);
+    if (g_fsLen < 8 || memcmp(g_fsBuf, "FNVRCS1", 8)) { Log("Cyberware: %s isn't FNVR's - skipped", path); return; }
+    NVSESerializationInterface *real = g_ser; memset(&g_fser, 0, sizeof g_fser);
+    g_fser.GetNextRecordInfo = Fs_GetNextRecordInfo; g_fser.ReadRecordData = Fs_ReadRecordData; g_fser.ResolveRefID = Fs_ResolveRefID;
+    g_fsPos = 8; g_fsRecEnd = 8;
+    g_ser = &g_fser; Cy_LoadCb(NULL); g_ser = real;
+    Log("Cyberware: read back from %s", path);
+}
+/* (FNVR's NVSE messages) */
+static void Cy_OnSaveMsg(const char *name) { Cy_SaveFile(name); }
+static void Cy_OnPreLoadMsg(const char *name) { snprintf(g_cySaveName, sizeof g_cySaveName, "%s", name ? name : ""); g_cyGotRec = false; }
+static void Cy_OnPostLoadMsg(void) { if (!g_cyGotRec && g_cySaveName[0]) Cy_LoadFile(g_cySaveName); }
 static void Cy_SaveCb(void *r)
 {
     (void)r;
@@ -1837,6 +1904,7 @@ static void Cy_LoadCb(void *r)
     while (g_ser && g_ser->GetNextRecordInfo(&type, &ver, &len)) {
         if (type == CE_REC) { Ce_Load(ver); continue; }
         if (type != CY_REC || ver != 1) continue;
+        g_cyGotRec = true;
         int32_t n = 0, t = 0;
         if (g_ser->ReadRecordData(&n, 4) != 4 || n < 0 || n > CY_MAXINST) break;
         if (n && g_ser->ReadRecordData(g_cyInst, (uint32_t)(sizeof(CyInst) * (size_t)n)) != sizeof(CyInst) * (size_t)n) { n = 0; break; }
