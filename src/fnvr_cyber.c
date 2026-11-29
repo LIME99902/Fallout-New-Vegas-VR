@@ -1225,6 +1225,11 @@ static void Cy_HunterMateTick(double now)
         if (hg != g_cyGen) { hg = g_cyGen;
             if (!sH && !hb) { sH = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to 0\nif FNVVRMCHunterREF.GetBaseAV Health != 1690\nFNVVRMCHunterREF.SetAV Health 1690\nset fnviV to 1\nendif\nSetFunctionValue fnviV\nEnd\n"); hb = !sH; if (hb) Log("Hunter companion: the game wouldn't take his health script"); }
             double hv = 0; if (sH && Cy_CallNum(sH, 0, 0, &hv)) Log("Hunter companion: Hunter's health is 1690%s", hv > 0.5 ? " (set now)" : ""); } }
+    {   /* (2.18.29) Ulysses travelling with you (the All Companions mod makes him a companion): Hunter's "Found Ulysses" talk */
+        static void *sU = NULL; static bool ub = false; static int uWas = -1;
+        if (!sU && !ub) { sU = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to 0\nif NVDLC04UlyssesREF.GetDead == 0\nif NVDLC04UlyssesREF.GetPlayerTeammate\nset fnviV to 1\nendif\nendif\n"
+                                          "set FNVVRMCUlyssesTeam to fnviV\nSetFunctionValue fnviV\nEnd\n"); ub = !sU; if (ub) Log("Hunter companion: no Ulysses check (Lonesome Road or Hunter.esp 2.18.29 missing)"); }
+        double uv = 0; if (sU && Cy_CallNum(sU, 0, 0, &uv) && (int)uv != uWas) { uWas = (int)uv; Log("Hunter companion: Ulysses %s", uv > 0.5 ? "is travelling with you" : "isn't with you"); } }
     #define HM_RUN(scr, n, a, out, what) (scr && Cy_CallNum(scr, n, a, out) ? true : (Hm_Fail(what), false))
     double v = 0;
     if (!HM_RUN(sGet, 0, 0, &v, "read FNVVRMCHunterMate")) return;

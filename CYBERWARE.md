@@ -81,3 +81,6 @@ Finishing **Ripper on the Hill** gives **+30 NCR fame**. Once you've left the Fo
 - Hunter's first line to Judas is marked "(Hunter)" too.
 - Hunter has 1690 health (2.18.27).
 - After you find Judas, Hunter no longer brings up finding the Legion ripperdoc (2.18.28).
+
+## 2.18.29 - Ulysses with you
+- Needs a mod that makes Ulysses a companion, such as All Companions. Once Ripper on the Hill is done and you've left the Fort, if Ulysses is travelling with you, Hunter has the option "Found Ulysses and he's a Courier like me..." (also among the answers to "Get the answer you wanted?"). Hunter threatens him, Ulysses speaks for himself (the "(Ulysses)" choice), you vouch for him, and Hunter lets him be. FNVR.dll sets `FNVVRMCUlyssesTeam` while Ulysses is your teammate.

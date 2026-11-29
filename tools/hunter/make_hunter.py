@@ -654,9 +654,37 @@ for g_ in dial_items:
         g_.items.insert(g_.items.index(j_ans) + 1, j_ans2)
 dial_items += [topic(T_JROBO, 'FNVVRMCJudasTopicHunterRobo', HUNTER_ROBO), Grup(T_JROBO, 7, [jr])]
 
+# (2.18.29) Ulysses travelling with you: Hunter meets him. FNVR.dll sets FNVVRMCUlyssesTeam to 1 while Ulysses is your teammate.
+g_uteam = glob_rec('FNVVRMCUlyssesTeam')
+T_UFOUND, T_UVOICE, T_UPLEAD = new(), new(), new()
+P_UFOUND = ("Found Ulysses and he's a Courier like me, knew him from before I got shot and forgot everything but getting shot.. "
+            "Anyway he's here if you want to talk to him yourself.")
+P_UVOICE = ("(Ulysses) Stopped moving chrome after the battle of Hoover Dam, profited from both sides and put the Legion ahead of the Bear. "
+            "Killing me solves nothing. I've decided to join the Courier and help him end one side of the madness. Seems I'm on your side now. "
+            "What do you say Ranger? Kill an ally of the strongest person this side of the dam.")
+P_UPLEAD = ("I know it's not what you want to hear and I get it, but he's survived traveling the Mojave as long as I have. "
+            "We need his help against the Legion and anyone else that sees New Vegas and gets any ideas.")
+uf = info("So you're the Legion Assassin I've heard so much about. Give me one reason I shouldn't put 30 45s through your skull.",
+          prompt=P_UFOUND, choices=(T_UVOICE,))
+add_conds(uf, [cond(74, g_uteam.fid, 0, op=0, val=1.0), cond(74, g_rtalk.fid, 0, op=0, val=1.0), UL_ALIVE])
+uf.set('DATA', bytes([0, 0, 0x04, 0]))   # (said once)
+uv = Rec('INFO', new(), subs=[['DATA', bytes([0, 0, 0, 0])], ['QSTI', fid(QST_ID)], ['PNAM', fid(0)], ['CTDA', cond_is_hunter()],
+                              ['TCLT', fid(T_UPLEAD)], ['SCHR', SCHR0], ['NEXT', b''], ['SCHR', SCHR0], ['RNAM', z(P_UVOICE)], ['ANAM', fid(NPC_ID)]])   # (his words are the choice; Hunter waits for yours)
+up = info("Hate to admit he's right. My brothers would be rolling in their graves if they knew I let a Legion Assassin go on his merry way. "
+          "The NCR needs all the help it can get at the dam, even if it's you giving a hand. So be it. Might change my mind and shoot you anyway.",
+          prompt=P_UPLEAD, choices=tuple(TOPICS))
+dial_items += [topic(T_UFOUND, 'FNVVRMCHunterTopicUlyssesHere', P_UFOUND), Grup(T_UFOUND, 7, [uf]),
+               topic(T_UVOICE, 'FNVVRMCHunterTopicUlyssesVoice', P_UVOICE), Grup(T_UVOICE, 7, [uv]),
+               topic(T_UPLEAD, 'FNVVRMCHunterTopicUlyssesPlead', P_UPLEAD), Grup(T_UPLEAD, 7, [up])]
+ra.subs.insert([k for k, x in enumerate(ra.subs) if x[0] == 'TCLT'][0], ['TCLT', fid(T_UFOUND)])   # (one of the answers to "Get the answer you wanted?")
+for r_ in walk(dial_items):   # (and among his topics whenever Ulysses is with you)
+    if r_.typ == 'INFO' and r_.get('ANAM') == fid(NPC_ID) and r_ not in (uf, uv, up, ra) and any(x[0] == 'TCLT' and x[1] == fid(T_BYE) for x in r_.subs):
+        k_ = [i for i, x in enumerate(r_.subs) if x[0] == 'TCLT' and x[1] == fid(T_BYE)][0]
+        r_.subs.insert(k_, ['TCLT', fid(T_UFOUND)])
+
 # ---------------------------------------------------------------- write
 top = [
-    Grup(b'GLOB', 0, [glob, mateg, heartg, fortg, g_start, g_met, g_act, g_rtalk, g_disc, g_astart]),
+    Grup(b'GLOB', 0, [glob, mateg, heartg, fortg, g_start, g_met, g_act, g_rtalk, g_disc, g_astart, g_uteam]),
     Grup(b'ENCH', 0, [ench]),
     Grup(b'ARMO', 0, [arm, hlm]),
     Grup(b'WEAP', 0, [vec]),
