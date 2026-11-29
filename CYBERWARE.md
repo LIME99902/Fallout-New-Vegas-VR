@@ -11,7 +11,7 @@ A ripperdoc and implants, inspired by cyberpunk ripperdocs (original names and d
 
 - **Where:** the ripperdoc is **Hunter** (FNVVRMC - Hunter.esp; needs all four story DLCs and the KRISS Vector mod's Kriss.esp), an NCR veteran in black elite riot gear by the Auto-Doc in the New Vegas Medical Clinic's operating room. Ask him "What kind of chrome do you have?" and the cyberware screen opens over the dialogue (B goes back to talking). The plugin is built by tools/hunter/make_hunter.py. Your implants can be looked at any time in FNVR settings > Cyberware.
 - **Slots:** Neural Core, Cortex, Optics, Circulatory, Nervous, Dermal, Skeleton, Immune, Arms, Hands, Legs - three implants each (the Neural Core holds one). One set of arm blades at a time.
-- **Cost:** caps, plus body capacity (16 + Endurance x 4 + your level). Removing one gives a quarter of its price back.
+- **Cost:** caps, plus body capacity (16 + Endurance x 4 + your level). Removing one is free and gives back everything you paid for it.
 - **Effects:** most implants raise stats (health, action points, damage resistance and threshold, skills, carry weight, speed...). What an implant changed is recorded when it goes in, so taking it out undoes exactly that.
 - **Abilities:** the Neural Core holds one active ability - squeeze both grips twice quickly: **Overclock** (time slows for 8 s), **Berserker** (+25 damage resistance and close-up damage for 12 s) or **Ghost** (optical camouflage for 12 s). The **Backup Heart** brings you back to full health below 15% (every 5 minutes) and **Shock Absorbers** stop fall damage.
 - **More implants:** Kinetic Calves (legs) let you **double jump** - press jump again in mid-air. Hydraulic Forearms (arms) give **+10 melee damage**.

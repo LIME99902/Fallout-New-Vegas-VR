@@ -99,7 +99,7 @@ static const CyImpl g_cyCat[] = {
     { "arm_kinetic",    CY_ARMS, "Arm Blades: Kinetic", 5000, 7, CYS_NONE, { { "UnarmedDamage", 15 } },
       "Serrated blades that rise out of your forearms. (Their arm model and deploy come in the next update - for now: +15 unarmed damage.)" },
     { "arm_thermal",    CY_ARMS, "Arm Blades: Thermal", 6500, 8, CYS_NONE, { { "UnarmedDamage", 12 }, { "FireResist", 10 } },
-      "Blades with heating elements along the edge. (Arm model and fire effect come in the next update - for now: +12 unarmed damage.)" },
+      "Blades with heating elements along the edge, in both forearms: +12 unarmed damage, a burn on every hit and a 30% chance to set them on fire." },
     { "arm_shock",      CY_ARMS, "Arm Blades: Shock", 6500, 8, CYS_NONE, { { "UnarmedDamage", 12 } },
       "Blades that arc with current. (Arm model and shock effect come in the next update - for now: +12 unarmed damage.)" },
     { "arm_toxin",      CY_ARMS, "Arm Blades: Toxin", 6500, 8, CYS_NONE, { { "UnarmedDamage", 12 }, { "PoisonResist", 10 } },
@@ -112,8 +112,8 @@ static const CyImpl g_cyCat[] = {
        capacity of a pair, and the fist's own damage goes to that hand only (FNVR deals it where the blow lands) */
     { "arm_kinetic_l",  CY_ARMS, "Arm Blade: Kinetic (left)", 2500, 4, CYS_NONE, { { 0 } }, "A serrated blade rising out of the left forearm: +15 damage to that hand's blows. Praying Mantis (AGI 10, END 10): every hit stacks a bleed that heals you and bleeds them harder." },
     { "arm_kinetic_r",  CY_ARMS, "Arm Blade: Kinetic (right)", 2500, 4, CYS_NONE, { { 0 } }, "A serrated blade rising out of the right forearm: +15 damage to that hand's blows. Praying Mantis (AGI 10, END 10): every hit stacks a bleed that heals you and bleeds them harder." },
-    { "arm_thermal_l",  CY_ARMS, "Arm Blade: Thermal (left)", 3250, 4, CYS_NONE, { { "FireResist", 5 } }, "A heated blade in the left forearm: +12 damage to that hand's blows. Praying Mantis (AGI 10, END 10): every hit stacks a bleed that heals you and bleeds them harder." },
-    { "arm_thermal_r",  CY_ARMS, "Arm Blade: Thermal (right)", 3250, 4, CYS_NONE, { { "FireResist", 5 } }, "A heated blade in the right forearm: +12 damage to that hand's blows. Praying Mantis (AGI 10, END 10): every hit stacks a bleed that heals you and bleeds them harder." },
+    { "arm_thermal_l",  CY_ARMS, "Arm Blade: Thermal (left)", 3250, 4, CYS_NONE, { { "FireResist", 5 } }, "A heated blade in the left forearm: +12 damage to that hand's blows, a burn on every hit and a 30% chance to set them on fire. Praying Mantis (AGI 10, END 10): every hit stacks a bleed that heals you and bleeds them harder." },
+    { "arm_thermal_r",  CY_ARMS, "Arm Blade: Thermal (right)", 3250, 4, CYS_NONE, { { "FireResist", 5 } }, "A heated blade in the right forearm: +12 damage to that hand's blows, a burn on every hit and a 30% chance to set them on fire. Praying Mantis (AGI 10, END 10): every hit stacks a bleed that heals you and bleeds them harder." },
     { "arm_shock_l",    CY_ARMS, "Arm Blade: Shock (left)", 3250, 4, CYS_NONE, { { 0 } }, "An arcing blade in the left forearm: +12 damage to that hand's blows. Praying Mantis (AGI 10, END 10): every hit stacks a bleed that heals you and bleeds them harder." },
     { "arm_shock_r",    CY_ARMS, "Arm Blade: Shock (right)", 3250, 4, CYS_NONE, { { 0 } }, "An arcing blade in the right forearm: +12 damage to that hand's blows. Praying Mantis (AGI 10, END 10): every hit stacks a bleed that heals you and bleeds them harder." },
     { "arm_toxin_l",    CY_ARMS, "Arm Blade: Toxin (left)", 3250, 4, CYS_NONE, { { "PoisonResist", 5 } }, "A venom blade in the left forearm: +12 damage to that hand's blows. Praying Mantis (AGI 10, END 10): every hit stacks a bleed that heals you and bleeds them harder." },
@@ -407,6 +407,8 @@ static const char *Cy_Install(const CyImpl *c)
     Cy_CapsChange(-Cy_Price(c));
     CyInst *in = &g_cyInst[g_cyN]; memset(in, 0, sizeof *in);
     snprintf(in->id, sizeof in->id, "%s", c->id);
+    {   /* (what you paid, kept in the id's spare bytes 21-22 - saves stay the same layout - so taking it out refunds exactly that) */
+        uint16_t paid = (uint16_t)(Cy_Price(c) > 65535 ? 65535 : Cy_Price(c)); if (strlen(in->id) <= 20) memcpy(in->id + 21, &paid, 2); }
     for (int k = 0; k < CY_MAXMOD && c->mod[k].av; k++) {
         if (Cy_ModAV(c->mod[k].av, c->mod[k].amt)) { snprintf(in->m[in->n].av, sizeof in->m[0].av, "%s", c->mod[k].av); in->m[in->n].amt = c->mod[k].amt; in->n++; }
         else Log("Cyberware: %s - couldn't change %s (left out)", c->name, c->mod[k].av);
@@ -425,15 +427,21 @@ static const char *Cy_Install(const CyImpl *c)
     }
     return why;
 }
+static int Cy_Paid(const CyInst *in, const CyImpl *c)   /* what was paid for it (bought before 2.18.18: its price now) */
+{
+    uint16_t paid = 0; if (strlen(in->id) <= 20) memcpy(&paid, in->id + 21, 2);
+    return paid ? (int)paid : Cy_Price(c);
+}
 static const char *Cy_Remove(const CyImpl *c)
 {
     static char why[160];
     if (!Cy_CanInstallHere()) return "Only a ripperdoc can take implants out";
     int i = Cy_InstIdx(c->id); if (i < 0) return "Not installed";
     if (c->slot == CY_CORE && g_cyTempN) return "Wait for the ability to finish first";
+    int refund = Cy_Paid(&g_cyInst[i], c);   /* (taking chrome out is free and gives back what you paid for it - 2.18.18) */
     for (int k = 0; k < g_cyInst[i].n; k++) Cy_ModAV(g_cyInst[i].m[k].av, -g_cyInst[i].m[k].amt);
     memmove(&g_cyInst[i], &g_cyInst[i + 1], sizeof(CyInst) * (size_t)(g_cyN - i - 1)); g_cyN--;
-    int refund = Cy_Price(c) / 4; Cy_CapsChange(refund);
+    Cy_CapsChange(refund);
     Cy_Buzz(2000);
     Log("Cyberware: removed %s (refund %d caps)", c->name, refund);
     snprintf(why, sizeof why, "%s removed - %d caps back", c->name, refund);
@@ -842,7 +850,7 @@ static void Cy_SkillsTick(void)
         bool ok = st >= 10 && en >= 10;
         if (ok != g_cyGorillaOk && g_cyMechArms) UIMessage(ok ? "Cyber Gorilla: active" : "Cyber Gorilla needs Strength 10 and Endurance 10");
         g_cyGorillaOk = ok;
-        bool blades = (g_cyArmKindH[0] == 1 && g_cyArmDmg[0] > 0) || (g_cyArmKindH[1] == 1 && g_cyArmDmg[1] > 0);
+        bool blades = g_cyArmKindH[0] == 1 || g_cyArmKindH[1] == 1;
         bool mk = ag >= 10 && en >= 10;
         if (mk != g_cyMantisOk && blades) UIMessage(mk ? "Praying Mantis: active" : "Praying Mantis needs Agility 10 and Endurance 10");
         g_cyMantisOk = mk; }
@@ -865,12 +873,14 @@ static void Cy_SkillsTick(void)
    x(1 + Unarmed/100) - double at 100 - and its effect queued to go on whoever was hit */
 static float Cy_ArmBlow(int h, char *ref, uint32_t id)
 {
-    if (h < 0 || h > 1 || g_cyArmDmg[h] <= 0) return 0;
+    if (h < 0 || h > 1 || g_cyArmKindH[h] == 0) return 0;   /* (an arm weapon on this hand - a pair adds its damage through Unarmed Damage, so its own bonus is 0: before 2.18.18 a pair's effects never happened) */
     float sk = g_cyArmKindH[h] == 2 ? (float)g_cySkUnarmed : (float)g_cySkMelee; if (sk > 100) sk = 100; if (sk < 0) sk = 0;
     if (g_cyArmKindH[h] == 1 && g_cyMantisOk && ref) Cy_MantisHit(ref, id);   /* (Praying Mantis: a blade hit is a bleed stack) */
     if (g_cyThunderH[h] && ref && rand() % 100 < 20 && g_cyFxN < 16) { g_cyFxQ[g_cyFxN].ref = ref; g_cyFxQ[g_cyFxN].id = id; g_cyFxQ[g_cyFxN].fx = 6; g_cyFxN++; }   /* (Thunder Cannon: discharge) */
     if (g_cyQuickieH[h] && ref && rand() % 100 < 30 && g_cyFxN < 16) { g_cyFxQ[g_cyFxN].ref = ref; g_cyFxQ[g_cyFxN].id = id; g_cyFxQ[g_cyFxN].fx = 5; g_cyFxN++; }   /* (Quickie: the daemon goes in) */
     if (g_cyArmFxH[h] && ref && g_cyFxN < 16) { g_cyFxQ[g_cyFxN].ref = ref; g_cyFxQ[g_cyFxN].id = id; g_cyFxQ[g_cyFxN].fx = g_cyArmFxH[h]; g_cyFxN++; }
+    if (g_cyArmFxH[h] == 1 && g_cyArmKindH[h] == 1 && ref && !Cy_FireHot() && rand() % 100 < 30 && g_cyFxN < 16) {   /* (thermal blades: 30% a hit to set them properly on fire) */
+        g_cyFxQ[g_cyFxN].ref = ref; g_cyFxQ[g_cyFxN].id = id; g_cyFxQ[g_cyFxN].fx = 7; g_cyFxN++; }
     float dmg = g_cyArmDmg[h] * (1.0f + sk / 100.0f);
     if (g_cyArmFxH[h] == 1 && g_cyBaptism && ref) {   /* Baptism by Fire: a thermal arm's blow is fire damage */
         dmg *= Cy_FireMult();
@@ -901,7 +911,7 @@ static void Cy_FxFlush(void)
             }
             if (g_cyFxQ[i].fx == 5) { Cy_QuickieProc(g_cyFxQ[i].ref, g_cyFxQ[i].id); g_scriptIntf->CallFunctionAlt(scr, GetPlayer(), 2, g_cyFxQ[i].ref, 2); continue; }
             g_scriptIntf->CallFunctionAlt(scr, GetPlayer(), 2, g_cyFxQ[i].ref, g_cyFxQ[i].fx);
-            static int l = 0; static const char *const nm[] = { "", "burning", "shocked", "poisoned", "bleeding", "", "", "set on fire (Baptism by Fire)" };
+            static int l = 0; static const char *const nm[] = { "", "burning", "shocked", "poisoned", "bleeding", "", "", "set on fire" };
             if (l++ < 20 && g_cyFxQ[i].fx >= 0 && g_cyFxQ[i].fx <= 7) Log("Cyberware: %08X %s (arm weapon)", g_cyFxQ[i].id, nm[g_cyFxQ[i].fx]);
         }
     g_cyFxN = 0;
@@ -1101,7 +1111,7 @@ static void Cy_LungeTick(double now)
     if (now < nextOk || !g_inGameplay || g_climbing || Grapple_Busy() || g_pipOpen || g_setOpen || IsMenuMode() || g_momBurst.on) return;
     if (Cy_SlotUsed(CY_LEGS) <= 0 || PlayerWeaponType() > 0) return;   /* (chrome arms fight with fists up or nothing drawn) */
     int h = -1;
-    for (int k = 0; k < 2; k++) if (g_cyArmDmg[k] > 0 && g_handWOk[k] && g_handSpeed[k] > 3.5f && (h < 0 || g_handSpeed[k] > g_handSpeed[h])) h = k;
+    for (int k = 0; k < 2; k++) if (g_cyArmKindH[k] != 0 && g_handWOk[k] && g_handSpeed[k] > 3.5f && (h < 0 || g_handSpeed[k] > g_handSpeed[h])) h = k;
     if (h < 0) return;
     char *pl = (char *)GetPlayer(); if (!pl) return;
     float hd = *PlayerRotZ(pl), fw[2] = { sinf(hd), cosf(hd) };
@@ -1867,7 +1877,7 @@ static void Cy_Draw(void)
         int mid = (CY_RX0 + CY_RX1) / 2;
         snprintf(t, sizeof t, "INSTALL  %d C", Cy_Price(c));
         Cy_Btn(CY_RX0 + 22, CY_BTNY0, mid - 10, CY_BTNY1, t, (g_cyCol == 2 && g_cyBtn == 0) || (g_cyHoverKind == 3 && g_cyHoverIdx == 0), doc && !inst, CY_TEAL);
-        snprintf(t, sizeof t, "REMOVE  +%d C", Cy_Price(c) / 4);
+        { int ii = Cy_InstIdx(c->id); snprintf(t, sizeof t, "REMOVE  +%d C", ii >= 0 ? Cy_Paid(&g_cyInst[ii], c) : Cy_Price(c)); }
         Cy_Btn(mid + 10, CY_BTNY0, CY_RX1 - 22, CY_BTNY1, t, (g_cyCol == 2 && g_cyBtn == 1) || (g_cyHoverKind == 3 && g_cyHoverIdx == 1), doc && inst, CY_RED);
     }
     /* message line + help */
