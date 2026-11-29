@@ -1719,6 +1719,16 @@ static void Cy_Tick(void)
         if (added) Log("Cyberware: %d stat change%s your chrome should have made are in now", added, added == 1 ? "" : "s");
     }
     Cy_HunterMateTick(now);
+    {   /* (2.18.32, once) the caps paid for chrome that was never saved: 100,000 back, in the first game loaded */
+        static bool done = false;
+        if (!done && g_inGameplay) { done = true;
+            if (!GetPrivateProfileIntA("Cyberware", "bCapsRefundGiven", 0, g_iniPath)) {
+                void *sc = Cy_Compile("Begin Function { }\nplayer.AddItem Caps001 100000\nSetFunctionValue 1\nEnd\n");
+                if (sc && Cy_CallNum(sc, 0, 0, NULL)) {
+                    WritePrivateProfileStringA("Cyberware", "bCapsRefundGiven", "1", g_iniPath);
+                    UIMessage("Cyberware refund: 100,000 caps"); Log("Cyberware: 100,000 caps given back (chrome bought before 2.18.31 was never saved) - once");
+                } else done = false;
+            } } }
     Cy_JudasTick(now);
     Cy_JudasHits();
     Cy_SecondHeartTick(now);
