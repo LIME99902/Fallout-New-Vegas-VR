@@ -364,31 +364,28 @@ static void Ce_PsychoEnd(CEnemy *e, char *ref)
     Ce_TempOff(e, ref); e->psycho = false;
     if (ref) Ce_SetAggr(ref, e->aggrPrev);
 }
-/* the living characters around you (one at a time: the next after rLast) */
+/* the living characters around you, one at a time: the next after 'last' (NULL: the first).
+   (2.18.14: the scripts that took the last one found and looked for the next were refused by the game in every form
+   since 2.13 - so no character ever got chrome and quickhacks found no one. This one asks for the Nth living actor and is
+   written only with the names and commands of the scripts the game does take - nearest-enemy, Cyber Eyes glow.) */
 static char *Ce_NextFoe(char *last)
 {
     typedef bool (*CallFn_t)(void *, void *, void *, void *, uint8_t, ...);
-    static void *s = NULL; static int tries = 0;
-    /* (2.13.1: the 2.10 version used 'break' inside 'while' and the game wouldn't compile it - so no character ever
-       got chrome; a loop with a done flag instead, and a Label/GoTo version if that is refused too) */
-    /* (2.18.13: both of these were refused in the game - a bare reference as a condition ('while rW', 'if rW'); this one is
-       written like the scripts the game takes: 'while rW != 0', no bare reference, no elseif) */
-    static const char *const src[] = {
-        "ref rLast\nref rW\nref rOut\nint iSeen\nint iDone\nBegin Function { rLast }\nset iSeen to 0\nset iDone to 0\nif rLast == 0\nset iSeen to 1\nendif\n"
-        "set rW to GetFirstRef 200 1\nwhile rW != 0\nif iDone == 0\nif iSeen == 1\nif rW.GetDead == 0\nset rOut to rW\nset iDone to 1\nendif\nendif\n"
-        "if rW == rLast\nset iSeen to 1\nendif\nendif\nset rW to GetNextRef\nloop\nSetFunctionValue rOut\nEnd\n",
-        "ref rLast\nref rW\nref rOut\nint iSeen\nBegin Function { rLast }\nset iSeen to 0\nif rLast == 0\nset iSeen to 1\nendif\n"
-        "set rW to GetFirstRef 200 1\nwhile rW\nif rOut == 0\nif iSeen\nif rW.GetDead == 0\nset rOut to rW\nendif\nelseif rW == rLast\nset iSeen to 1\nendif\nendif\n"
-        "set rW to GetNextRef\nloop\nSetFunctionValue rOut\nEnd\n",
-        "ref rLast\nref rW\nref rOut\nshort iSeen\nBegin Function { rLast }\nset iSeen to 0\nif rLast == 0\nset iSeen to 1\nendif\n"
-        "set rW to GetFirstRef 200 1\nLabel 1\nif rW\nif rOut == 0\nif iSeen\nif rW.GetDead == 0\nset rOut to rW\nendif\nelseif rW == rLast\nset iSeen to 1\nendif\nendif\n"
-        "set rW to GetNextRef\nGoTo 1\nendif\nSetFunctionValue rOut\nEnd\n" };
-    while (!s && tries < 3) s = Cy_Compile(src[tries++]);
-    static bool said = false; if (s && !said) { said = true; Log("Chromed characters: the character finder is working (version %d of 3)", tries); }
+    static void *s = NULL; static bool tried = false;
+    static int idx = 0; static char *prev = NULL;
+    if (!s && !tried) {
+        tried = true;
+        s = Cy_Compile("ref rT\nref rBest\nfloat fD\nint iV\nBegin Function { iV }\nset fD to 0\nset rT to GetFirstRef 200 1\nwhile rT != 0\n"
+                       "if rT.GetDead == 0\nif fD == iV\nset rBest to rT\nendif\nset fD to fD + 1\nendif\nset rT to GetNextRef\nloop\nSetFunctionValue rBest\nEnd\n");
+        Log("Chromed characters: the character finder %s", s ? "is working" : "was refused too - nobody can be chromed or hacked");
+    }
     if (!s || !g_scriptIntf || !g_scriptIntf->CallFunction) return NULL;
+    (void)prev; idx = last ? idx + 1 : 0;
+    if (idx > 200) return NULL;
     struct { union { double num; void *form; } u; uint8_t type; uint8_t pad[23]; } res; memset(&res, 0, sizeof res);
-    if (!((CallFn_t)g_scriptIntf->CallFunction)(s, GetPlayer(), NULL, &res, 1, last) || res.type != 2) return NULL;
-    return (char *)res.u.form;
+    if (!((CallFn_t)g_scriptIntf->CallFunction)(s, GetPlayer(), NULL, &res, 1, idx) || res.type != 2 || !res.u.form) { prev = NULL; return NULL; }
+    prev = (char *)res.u.form;
+    return prev;
 }
 /* ---- dual wielding ---- */
 static int g_ceDualAxis = 2;   /* INI [Cyberware] iDualMirrorAxis: how the right hand's weapon is mirrored into the left */
