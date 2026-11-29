@@ -123,7 +123,7 @@ def info(text, prompt=None, choices=(), goodbye=False, script_set=False, greetin
 T_CHROME, T_OPEN, T_BURNED, T_BYE = new(), new(), new(), new()
 ALL = (T_CHROME, T_OPEN, T_BURNED, T_BYE)
 LINES = {
-    T_CHROME: ('FNVVRMCHunterTopicChrome', 'What kind of chrome do you have?', "Everything you need.", True, False),
+    T_CHROME: ('FNVVRMCHunterTopicChrome', 'What kind of chrome do you have?', "Everything you need.", True, True),   # (2.18.34: ends the talk - FNVR.dll opens the ripperdoc after)
     T_OPEN: ('FNVVRMCHunterTopicOpened', 'When did you open this place?',
              "After the first battle of Hoover Dam. I barely survived an encounter with the man they now call the Burned Man. "
              "They brought me here and patched me up, leaving me more machine than man. "
@@ -563,7 +563,7 @@ j_ans = jinfo("Fine. It was Ulysses that brought everything here, with the help 
 j_ansF = jinfo("You ask too many questions.", prompt=PR['ANSWER'], goodbye=True, act=1); j_ansF.set('PNAM', fid(j_ans.fid))
 j_bmt = jinfo("Well, ain't that something. Look, I don't care, kid. You're not buying, then you're leaving. End of story.",
               prompt=PR['BMT'], choices=(TJ['ANSWER'],), conds=[qdone(0x05002FCC)])   # (2.18.22: on to "Didn't answer my question", not the end of the talk)
-j_chrome = jinfo("A friend of the Legion is a friend to me. What kinda chrome you looking for?", prompt=PR['CHROME'], choices=(TJ['LEAVE'],),
+j_chrome = jinfo("A friend of the Legion is a friend to me. What kinda chrome you looking for?", prompt=PR['CHROME'], goodbye=True,
                  conds=LEGION_FRIEND, chrome=True)
 TI = {'INTRO': [j_intro], 'HUNTER': [j_hunter], 'NOREDS': [j_noreds], 'CAESAR': [j_caesar], 'LEAVE': [j_leave],
       'WHO': [j_who, j_whoF], 'ANSWER': [j_ans, j_ansF], 'BMT': [j_bmt], 'CHROME': [j_chrome]}

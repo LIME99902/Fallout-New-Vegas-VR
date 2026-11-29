@@ -224,6 +224,7 @@ static void *volatile g_cyPKill[16]; static volatile LONG g_cyPKillW = 0, g_cyPK
 static bool g_cyHeart2 = false;   /* (Hunter's companion perk, Second Heart, held) */
 static bool g_cyFixStats = false;   /* (after a load: stat changes chrome should have made but didn't - added now) */
 static int g_cyGen = 0;   /* (bumped each time a game is loaded or left: per-game state starts over) */
+static int g_cyDocPend = 0;   /* (a ripperdoc to open once the talk ends: 1 Hunter, 2 Judas) */
 static bool g_cyHunterDisc = false, g_cyDocHunter = false;   /* (half price on Hunter's chrome; the ripperdoc open is Hunter's) */
 #define Cy_Price(c) (g_cyHunterDisc && g_cyDocHunter ? (c)->price / 2 : (c)->price)
 #define CY_PERK_END 10   /* Endurance needed for the chrome perks (any level) */                   /* (read on the game's thread, shown by the panel) */
@@ -1515,10 +1516,10 @@ static void Cy_Tick(void)
                 if (dm) Cy_TileTexts(dm, 0, &b2, now, sizeof now);
                 if (strcmp(now, lastT) && logs < 60) { logs++; Log("Cyberware: Hunter's dialogue screen shows: %s", now[0] ? now : "(no text found)"); snprintf(lastT, sizeof lastT, "%s", now); } }
             bool said = dm && Cy_TileHasText(dm, "Everything you need", 0, &budget);
-            if (said && !hSaid && !(g_setOpen && g_setPage == SP_CYBER)) {
-                g_cyAtDoc = true; g_cyDocHunter = true;   /* (his half price applies here too) */
-                Log("Cyberware: Hunter - \"Everything you need.\" - opening the ripperdoc");
-                Cyber_Open(true);
+            if (said && !hSaid && !(g_setOpen && g_setPage == SP_CYBER)) {   /* (2.18.34: opened once the talk has closed - opened over the
+                   conversation with Hunter as your companion, the game froze when it went on) */
+                g_cyDocPend = 1;
+                Log("Cyberware: Hunter - \"Everything you need.\" - the ripperdoc opens when the talk ends");
             }
             hSaid = said;
             /* 50 Legion ears clear your name with the NCR: back to Liked (infamy gone, fame up to 40 of the NCR's 80) */
@@ -1627,7 +1628,7 @@ static void Cy_Tick(void)
                         if (dx[k].src && !dxScr[k] && !dxBad[k]) { dxScr[k] = Cy_Compile(dx[k].src); dxBad[k] = !dxScr[k]; }
                         bool ok = !dx[k].src || (dxScr[k] && Cy_CallNum(dxScr[k], 0, 0, NULL));
                         Log("%s%s", dx[k].log, ok ? "" : " (the game wouldn't run its script)");
-                        if (dx[k].after == 1 && !(g_setOpen && g_setPage == SP_CYBER)) { g_cyAtDoc = true; g_cyDocHunter = false; Cyber_Open(true); }
+                        if (dx[k].after == 1 && !(g_setOpen && g_setPage == SP_CYBER)) g_cyDocPend = 2;
                         if (dx[k].after == 2) tradeAfter = true;
                     }
                     dxSaid[k] = on;
@@ -1657,6 +1658,10 @@ static void Cy_Tick(void)
                 Log("Cyberware: %s - opening the ripperdoc%s", g_cyTalkHunter ? "Hunter" : "a ripperdoc", g_cyTalkHunter && g_cyHunterDisc ? " (half price)" : "");
                 Cyber_Open(true);
             }
+        }
+        if (!dlg && g_cyDocPend && g_inGameplay) {   /* the talk is over: the ripperdoc (Hunter's or Judas's) */
+            g_cyAtDoc = true; g_cyDocHunter = g_cyDocPend == 1; g_cyDocPend = 0;
+            Log("Cyberware: opening the ripperdoc"); Cyber_Open(true);
         }
         if (!dlg && !(g_setOpen && g_cyFromDoc)) g_cyAtDoc = false;   /* (still at the ripperdoc while his screen stays open, even if the talk closed) */
         dlgWas = dlg;
