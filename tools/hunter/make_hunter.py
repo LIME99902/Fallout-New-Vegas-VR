@@ -482,10 +482,23 @@ jref = Rec('ACHR', JUDAS_REF, flags=0x400, subs=[['EDID', z('FNVVRMCJudasREF')],
                                                  ['DATA', f32(2840.0, 720.0, 17408.0, 0.0, 0.0, 3.14159)]])
 ADOC_REF = new()
 aref = Rec('REFR', ADOC_REF, flags=0x400, subs=[['EDID', z('FNVVRMCJudasAutoDocREF')], ['NAME', fid(0x05004521)],   # Old World Blues' Auto-Doc
-                                                ['DATA', f32(3040.0, 860.0, 17408.0, 0.0, 0.0, 1.5708)]])
+                                                ['DATA', f32(2630.0, 860.0, 17408.0, 0.0, 0.0, 4.71239)]])   # (2.18.30: on Judas's other side, the west, mirrored)
 _, wcells = read_plugin(UP + 'FalloutNV.esm', want={'CELL'})
 wscell = [r for r in walk(wcells) if r.typ == 'CELL' and r.fid == WS_CELL][0].copy()
-cell_grp.items[0].items.append(Grup(8, 3, [wscell, Grup(WS_CELL, 6, [Grup(WS_CELL, 8, [jref, aref])])]))   # (block 7, sub-block 8)
+ws_tmp = []   # (the ruined office chair where the Auto-Doc now stands: disabled)
+objid_chairL = 0x3F37   # OfficeChairRuined01L
+def _ws_children(items):
+    for x in items:
+        if isinstance(x, Grup):
+            if x.gtype == 6 and x.label == WS_CELL: return x
+            g = _ws_children(x.items)
+            if g: return g
+for g_ in _ws_children(wcells).items:
+    for r_ in walk(g_.items):
+        if r_.typ == 'REFR' and r_.get('DATA') and struct.unpack('<I', r_.get('NAME'))[0] == objid_chairL:
+            p_ = struct.unpack('<6f', r_.get('DATA'))
+            if abs(p_[0] - 2570) < 30 and abs(p_[1] - 785) < 30: o_ = r_.copy(); o_.flags |= 0x800; ws_tmp.append(o_); print('  disabled office chair', [round(v) for v in p_[:3]])
+cell_grp.items[0].items.append(Grup(8, 3, [wscell, Grup(WS_CELL, 6, [Grup(WS_CELL, 8, [jref, aref])] + ([Grup(WS_CELL, 9, ws_tmp)] if ws_tmp else []))]))   # (block 7, sub-block 8)
 
 # the quest
 RQ_ID = new()
