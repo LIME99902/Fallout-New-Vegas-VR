@@ -77,6 +77,7 @@ Finishing **Ripper on the Hill** gives **+30 NCR fame**. Once you've left the Fo
 
 ## 2.18.26
 - If Hunter is with you when Judas gives his Ulysses answer, you get the choice "(Hunter) Robobrains, huh? ...". Judas answers "Enough talk." and attacks. Without Hunter, the answer ends the talk and Judas attacks.
-- Judas has 1500 health. Hunter and Judas are normal height.
+- Judas has 1500 health. Hunter and Judas are back to their original height (2.18.28).
 - Hunter's first line to Judas is marked "(Hunter)" too.
 - Hunter has 1690 health (2.18.27).
+- After you find Judas, Hunter no longer brings up finding the Legion ripperdoc (2.18.28).

@@ -82,7 +82,7 @@ for s, d in npc.subs:
         subs.append(['PKID', fid(FNV['DefaultSandboxEditorLocation256NoSleepOrWander'].fid)])
 npc.subs = subs
 npc.set('DATA', struct.pack('<I7B', 300, 6, 6, 10, 5, 6, 6, 6))
-npc.set('NAM6', f32(1.0))   # (2.18.26: normal height - was 1.17)
+npc.set('NAM6', f32(1.17))   # a foot taller than an average man
 skills = [40, 40, 50, 50, 45, 85, 60, 65, 75, 90, 55, 40, 60, 60]
 npc.set('DNAM', bytes(skills) + bytes(14))
 
@@ -436,7 +436,7 @@ def set_glob(r, g, v):   # result script: set <global> to v (one digit), compile
                        ['SCTX', ('set %s to %d' % (g.edid(), v)).encode()], ['SCRO', fid(g.fid)]]
 set_glob(fd, g_start, 1)
 # (2.18.11) the question stays in his topics at the Fort until the quest is started - picking another answer first no longer loses it
-add_conds(fd, [cond(74, FORTSAID_ID, 0, op=0, val=1.0), cond(74, g_start.fid, 0, op=0, val=0.0)])
+add_conds(fd, [cond(74, FORTSAID_ID, 0, op=0, val=1.0), cond(74, g_start.fid, 0, op=0, val=0.0), cond(74, g_met.fid, 0, op=0, val=0.0)])   # (2.18.28: gone once you've found Judas)
 for r_ in walk(dial_items):
     if r_.typ == 'INFO' and r_.get('ANAM') == fid(NPC_ID) and any(x[0] == 'TCLT' and x[1] == fid(T_BYE) for x in r_.subs):
         k_ = [i for i, x in enumerate(r_.subs) if x[0] == 'TCLT' and x[1] == fid(T_BYE)][0]
@@ -474,7 +474,7 @@ for item in (0xEE481, 0xEE483, 0x15430B, NOTE_ID):   # centurion armor and helme
 js.insert(k, ['CNTO', fid(0x0000000F) + struct.pack('<i', 30)]); k += 1   # (2.18.22) 30 caps
 jud.subs = js
 jud.set('EDID', z('FNVVRMCJudas')); jud.set('FULL', z('Judas'))
-jud.set('NAM6', f32(1.0))   # (2.18.26: normal height)
+jud.set('NAM6', f32(1.17))   # as tall as Hunter
 # placed just inside the Weather Monitoring Station's door, facing it; the Auto-Doc beside him
 WS_CELL = 0x12428F
 JUDAS_REF = new()
