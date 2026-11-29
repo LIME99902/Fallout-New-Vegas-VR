@@ -74,3 +74,7 @@ Finishing **Ripper on the Hill** gives **+30 NCR fame**. Once you've left the Fo
 ## 2.18.25 - characters' mantis blades
 - Enemies with arm blades (Judas included) switch to the "Mantis Blades" weapon when a fight starts. It's from FNVVRMC - Cyberware.esp and uses the game's unarmed moves. Their blades slide out of their forearms with the deploy animation. When the fight ends the blades slide back in and the weapon goes away.
 - The blades are drawn on their hand bones within 60 m of you, and walls hide them. Your companions keep their guns.
+
+## 2.18.26
+- If Hunter is with you when Judas gives his Ulysses answer, you get a "[Hunter speaks up]" option. Hunter says his robobrain line in the same conversation, then Judas attacks. Without Hunter, the answer ends the talk and Judas attacks.
+- Judas has 1500 health. Hunter and Judas are normal height.

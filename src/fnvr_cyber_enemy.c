@@ -434,13 +434,15 @@ static void Ce_BladeTick(CEnemy *e, char *ref)
     else if (!fight && e->bladeIn && sOff) { Ce_Call(sOff, ref, 1, 0, NULL); e->bladeIn = false; }
     e->bladeOut = fight;
     char *rs = *(char **)(ref + 0x64), *root = rs && !IsBadReadPtr(rs, 0x18) ? *(char **)(rs + 0x14) : NULL;
-    if (root != e->bRoot) {
+    static int retry = 0;
+    if (root != e->bRoot || (root && (!e->bH[0] || !e->bF1[0] || !e->bF0[0]) && (++retry & 7) == 0)) {   /* (again while its bones aren't there yet - its 3D still loading) */
         e->bRoot = root; memset(e->bH, 0, sizeof e->bH); memset(e->bF1, 0, sizeof e->bF1); memset(e->bF0, 0, sizeof e->bF0);
         if (root && !IsBadReadPtr(root, 0xB0)) for (int h = 0; h < 2; h++) { char nm[32];
             snprintf(nm, sizeof nm, "Bip01 %c Hand", h ? 'R' : 'L'); e->bH[h] = FindBone(root, nm, 0);
             snprintf(nm, sizeof nm, "Bip01 %c Finger1", h ? 'R' : 'L'); e->bF1[h] = FindBone(root, nm, 0);
             snprintf(nm, sizeof nm, "Bip01 %c Finger0", h ? 'R' : 'L'); e->bF0[h] = FindBone(root, nm, 0); }
-        if (root && (!e->bH[0] || !e->bF1[0] || !e->bF0[0])) { static int nl = 0; if (nl++ < 6) Log("Chromed enemy: %s has no hand/finger bones for its blades", Cy_RefName(ref)); }
+        if (root && (!e->bH[0] || !e->bF1[0] || !e->bF0[0])) { static int nl = 0; if (nl++ < 6) Log("Chromed enemy: %s has no hand/finger bones for its blades yet", Cy_RefName(ref)); }
+        else if (root) { static int nl2 = 0; if (nl2++ < 10) Log("Chromed enemy: %s's blade bones found", Cy_RefName(ref)); }
     }
 }
 static void Ce_DualDetach(CEnemy *e)

@@ -82,7 +82,7 @@ for s, d in npc.subs:
         subs.append(['PKID', fid(FNV['DefaultSandboxEditorLocation256NoSleepOrWander'].fid)])
 npc.subs = subs
 npc.set('DATA', struct.pack('<I7B', 300, 6, 6, 10, 5, 6, 6, 6))
-npc.set('NAM6', f32(1.17))   # a foot taller than an average man
+npc.set('NAM6', f32(1.0))   # (2.18.26: normal height - was 1.17)
 skills = [40, 40, 50, 50, 45, 85, 60, 65, 75, 90, 55, 40, 60, 60]
 npc.set('DNAM', bytes(skills) + bytes(14))
 
@@ -474,7 +474,7 @@ for item in (0xEE481, 0xEE483, 0x15430B, NOTE_ID):   # centurion armor and helme
 js.insert(k, ['CNTO', fid(0x0000000F) + struct.pack('<i', 30)]); k += 1   # (2.18.22) 30 caps
 jud.subs = js
 jud.set('EDID', z('FNVVRMCJudas')); jud.set('FULL', z('Judas'))
-jud.set('NAM6', f32(1.17))   # as tall as Hunter
+jud.set('NAM6', f32(1.0))   # (2.18.26: normal height)
 # placed just inside the Weather Monitoring Station's door, facing it; the Auto-Doc beside him
 WS_CELL = 0x12428F
 JUDAS_REF = new()
@@ -637,6 +637,23 @@ for r_ in walk(dial_items):
     if r_.typ == 'INFO' and r_.get('ANAM') == fid(NPC_ID) and any(x[0] == 'TCLT' and x[1] == fid(T_BYE) for x in r_.subs) and r_ is not tr:
         k_ = [i for i, x in enumerate(r_.subs) if x[0] == 'TCLT' and x[1] == fid(T_BYE)][0]
         r_.subs.insert(k_, ['TCLT', fid(T_TRADE)])
+
+# (2.18.26) Hunter's robobrain line inside Judas's conversation (he speaks it as the second speaker) - starting a separate talk
+# afterwards never reached you. With Hunter beside you, Judas's Ulysses answer offers it; without him, the answer ends the talk.
+T_JROBO = new()
+jr = jinfo("Robobrains, huh? Basically slaves themselves. Too bad you weren't NCR - might've been worth something then.",
+           prompt="[Hunter speaks up]", goodbye=True, conds=HUNTER_HERE)
+jr.set('ANAM', fid(NPC_ID))   # (spoken by Hunter)
+j_ans.subs = [x for x in j_ans.subs if not (x[0] == 'DATA')]; j_ans.subs.insert(0, ['DATA', bytes([0, 0, 0, 0])])   # (no longer the end of the talk)
+j_ans.subs.insert([k for k, x in enumerate(j_ans.subs) if x[0] == 'SCHR'][0], ['TCLT', fid(T_JROBO)])
+add_conds(j_ans, HUNTER_HERE)
+j_ans2 = jinfo("Fine. It was Ulysses that brought everything here, with the help of some robobrains to lift this thing halfway, and then a couple dozen "
+               "slaves the rest of the way to the Fort. You'd be surprised how heavy that thing is.", prompt=PR['ANSWER'], goodbye=True, conds=[SPEECH(75)])
+j_ans2.set('PNAM', fid(j_ans.fid)); j_ansF.set('PNAM', fid(j_ans2.fid))
+for g_ in dial_items:
+    if isinstance(g_, Grup) and g_.gtype == 7 and g_.label == TJ['ANSWER']:
+        g_.items.insert(g_.items.index(j_ans) + 1, j_ans2)
+dial_items += [topic(T_JROBO, 'FNVVRMCJudasTopicHunterRobo', "[Hunter speaks up]"), Grup(T_JROBO, 7, [jr])]
 
 # ---------------------------------------------------------------- write
 top = [

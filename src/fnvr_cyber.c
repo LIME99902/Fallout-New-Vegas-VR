@@ -1327,8 +1327,7 @@ static void Cy_JudasTick(double now)
             "if GetStage FNVVRMCAssassinateTheAssassin == 10\nif NVDLC04UlyssesREF.GetDead\nSetObjectiveCompleted FNVVRMCAssassinateTheAssassin 10 1\n"
             "SetStage FNVVRMCAssassinateTheAssassin 100\nAddReputation RepNVNCR 1 50\nset fnviR to 9\nendif\nendif\n"
             "if FNVVRMCJudasAct == 1\nset FNVVRMCJudasAct to 0\nFNVVRMCJudasREF.StartCombat player\nset fnviR to 3\nendif\n"
-            "if FNVVRMCJudasAct == 2\nset FNVVRMCJudasAct to 0\nset fnviR to 6\nif FNVVRMCHunterMate == 1\nif FNVVRMCHunterREF.GetDead == 0\nif FNVVRMCHunterREF.GetDistance player < 2500\n"
-            "FNVVRMCHunterREF.StartConversation player FNVVRMCHunterTopicRobo\nset fnviR to 7\nendif\nendif\nendif\nendif\n"
+            "if FNVVRMCJudasAct == 2\nset FNVVRMCJudasAct to 0\nset fnviR to 6\nendif\n"   /* (2.18.26: Hunter's line is said inside Judas's talk now) */
             "if player.GetHasNote FNVVRMCUlyssesReport\nset fnviA to 1\nendif\n"
             "if FNVVRMCJudasREF.GetDead\nset fnviA to 1\nendif\n"
             "if fnviA\nif GetStage FNVVRMCRipperOnTheHill < 100\nif GetStage FNVVRMCRipperOnTheHill < 10\nSetStage FNVVRMCRipperOnTheHill 10\nendif\n"
@@ -1345,8 +1344,8 @@ static void Cy_JudasTick(double now)
             if (g_cyJudasRef) {   /* the stats every mantis blade perk asks for: Agility 10, Endurance 10 (and Strength 10) */
                 static void *sS = NULL; static bool sb = false;
                 if (!sS && !sb) { sS = Cy_Compile("Begin Function { }\nif FNVVRMCJudasREF.GetBaseAV Agility < 10\nFNVVRMCJudasREF.SetAV Agility 10\nendif\nif FNVVRMCJudasREF.GetBaseAV Endurance < 10\nFNVVRMCJudasREF.SetAV Endurance 10\nendif\n"
-                                                   "if FNVVRMCJudasREF.GetBaseAV Strength < 10\nFNVVRMCJudasREF.SetAV Strength 10\nendif\nSetFunctionValue 1\nEnd\n"); sb = !sS; if (sb) Log("Ripper on the Hill: the game wouldn't take Judas's stats script"); }
-                if (sS && Cy_CallNum(sS, 0, 0, NULL)) Log("Ripper on the Hill: Judas - Strength, Agility and Endurance 10 (every mantis blade perk)");
+                                                   "if FNVVRMCJudasREF.GetBaseAV Strength < 10\nFNVVRMCJudasREF.SetAV Strength 10\nendif\nif FNVVRMCJudasREF.GetBaseAV Health < 1500\nFNVVRMCJudasREF.SetAV Health 1500\nendif\nSetFunctionValue 1\nEnd\n"); sb = !sS; if (sb) Log("Ripper on the Hill: the game wouldn't take Judas's stats script"); }
+                if (sS && Cy_CallNum(sS, 0, 0, NULL)) Log("Ripper on the Hill: Judas - 1500 health; Strength, Agility and Endurance 10 (every mantis blade perk)");
             } } }
     {   /* (2.18.22) Ripper on the Hill ended early in 2.18.21 (the report check counted wrongly) while Judas still lives: back to finding out who supplies him */
         static void *sR = NULL; static bool rb = false; static int gR = -1;
@@ -1365,7 +1364,7 @@ static void Cy_JudasTick(double now)
         else if (r == 8) Log("Assassinate the Assassin: started - kill Ulysses");
         else if (r == 9) Log("Assassinate the Assassin: Ulysses is dead - done (+50 NCR fame)");
         else if (r == 10) Log("Ripper on the Hill: you've left the Fort - Hunter has something to say about it");
-        else if (r == 6) { fight = 1; fightAt = now; }   /* (Hunter isn't here: straight to the fight) */
+        else if (r == 6) { fight = 1; fightAt = now; }   /* (the talk is over: the fight) */
         else if (r == 7) { fight = 2; fightAt = now; sawTalk = false; Log("Ripper on the Hill: Judas named Ulysses - Hunter has something to say"); }
     }
     static void *sDisc = NULL; static double nextDisc = 0;   /* Hunter's half-price chrome (killing Ulysses) */
