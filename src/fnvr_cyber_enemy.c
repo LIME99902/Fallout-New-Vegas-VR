@@ -145,7 +145,7 @@ static void Ce_TempOff(CEnemy *e, char *ref)
 
 /* the story's big names: maxed-out chrome whatever your level (their in-game names, exactly) */
 static const char *const g_ceNamed[] = { "Caesar", "Legate Lanius", "Vulpes Inculta", "Motor-Runner", "Benny", "Cook-Cook", "Driver Nephi",
-    "Jessup", "McMurphy", "Papa Khan", "General Lee Oliver", "Chief Hanlon", "Elijah", "Ulysses", "Salt-Upon-Wounds", "Joshua Graham", "Big Sal", "Nero", "Dog", "Hunter", NULL };
+    "Jessup", "McMurphy", "Papa Khan", "General Lee Oliver", "Chief Hanlon", "Elijah", "Ulysses", "Salt-Upon-Wounds", "Joshua Graham", "Big Sal", "Nero", "Dog", "Hunter", "Judas", NULL };
 static bool Ce_IsNamedBoss(const char *nm) { for (int i = 0; g_ceNamed[i]; i++) if (!_stricmp(nm, g_ceNamed[i])) return true; return false; }
 /* what kind of fighter each implant suits */
 enum { CK_MELEE = 1, CK_GUN = 2, CK_STEALTH = 4, CK_TOUGH = 8, CK_MIND = 16 };
@@ -231,6 +231,7 @@ static float Ce_MateFrac(const char *nm, int plv)
 }
 #define CEA_NAMED 1
 #define CEA_HUNTER 2
+#define CEA_JUDAS 4    /* (Judas: maxed out, a Backup Heart and a Berserker Core - 2.18.23) */
 /* more implants in (up to 'want' in all), the ones that suit how it fights first; on top of what it has already.
    apply false: only counted (how many would fit) */
 static void Ce_AddImps(CEnemy *e, char *ref, int kind, int want, int flags, bool apply)
@@ -245,6 +246,7 @@ static void Ce_AddImps(CEnemy *e, char *ref, int kind, int want, int flags, bool
     }
     if (flags & CEA_NAMED) for (int i = 0; i < CY_NCAT; i++) if (g_cyCat[order[i]].special == CYS_HEART) { int t = order[0]; order[0] = order[i]; order[i] = t; break; }   /* (always a Backup Heart) */
     if (flags & CEA_HUNTER) for (int i = 0; i < CY_NCAT; i++) if (!strcmp(g_cyCat[order[i]].id, "cortex_ambidex")) { int t = order[1]; order[1] = order[i]; order[i] = t; break; }   /* (and Hunter his Ambidex Coprocessor) */
+    if (flags & CEA_JUDAS) for (int i = 0; i < CY_NCAT; i++) if (g_cyCat[order[i]].special == CYS_BERSERK) { int t = order[1]; order[1] = order[i]; order[i] = t; break; }
     int used[CY_NSLOT] = { 0 }; bool blade = false, have[CY_NCAT] = { false };
     for (int k = 0; k < e->nImp; k++) { const CyImpl *c = &g_cyCat[e->imp[k]]; used[c->slot]++; have[e->imp[k]] = true; if (Cy_ArmSide(c->id) == 2) blade = true; }
     for (int k = 0; k < CY_NCAT && e->nImp < want; k++) {
@@ -256,7 +258,7 @@ static void Ce_AddImps(CEnemy *e, char *ref, int kind, int want, int flags, bool
         bool isBlade = Cy_ArmSide(c->id) == 2; if (isBlade && blade) continue;
         used[c->slot]++; if (isBlade) blade = true;
         e->imp[e->nImp++] = (int16_t)order[k]; e->load += c->load;
-        if (c->slot == CY_CORE) e->core = c->special;
+        if (c->slot == CY_CORE && !((flags & CEA_JUDAS) && e->core == CYS_BERSERK)) e->core = c->special;
         if (!strcmp(c->id, "cortex_ambidex")) e->ambi = true;
         if (apply && ref) {
             if (e->off) continue;   /* (a Cyberware Malfunction on: its boost goes in when the chrome comes back) */
@@ -314,7 +316,7 @@ static void Ce_Decide(char *ref)
     if (mate) named = false;   /* (a story character travelling with you: chromed by your level like your other companions) */
     CEnemy *e = &g_ce[g_ceN]; memset(e, 0, sizeof *e);
     e->refID = id; e->boss = boss; e->cap = 16 + 20 + lvl;
-    Ce_AddImps(e, ref, kind, want, (named ? CEA_NAMED : 0) | (named && !strcmp(Cy_RefName(ref), "Hunter") ? CEA_HUNTER : 0), true);
+    Ce_AddImps(e, ref, kind, want, (named ? CEA_NAMED : 0) | (named && !strcmp(Cy_RefName(ref), "Hunter") ? CEA_HUNTER : 0) | (named && !strcmp(Cy_RefName(ref), "Judas") ? CEA_JUDAS : 0), true);
     if (mate) { e->mateLvl = (uint8_t)(plv > 255 ? 255 : plv); if (e->cap < e->load) e->cap = e->load; }
     if (named) {   /* maxed out: a full borg's toughness, and too much chrome for any body */
         Ce_ModAV(ref, "DamageResist", 30);

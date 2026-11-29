@@ -68,5 +68,5 @@ Finishing **Ripper on the Hill** gives **+30 NCR fame**. Once you've left the Fo
 ## 2.18.22 - Judas and Hunter's dialogue
 - Hunter.esp's dialogue result scripts never ran in the game, so FNVR.dll now reads the answers off the dialogue screen and sets the quest globals itself. This covers Judas's fights, naming Ulysses, the quest start, Hunter's discount, the hunt for Ulysses, and Judas's ripperdoc.
 - "I've been to Big Mountain before, and left." now leads on to "[Speech 75] Didn't answer my question."
-- Judas carries 30 caps. Every hit from his gladius sets the target on fire and throws them back (you get knocked back).
+- Judas carries 30 caps and is a maxed-out boss (2.18.23): full chrome, a Backup Heart and a Berserker Core. Every hit from his gladius sets the target on fire and throws them back (you get knocked back).
 - Hunter: "Let's trade gear." opens his inventory once the talk ends.
