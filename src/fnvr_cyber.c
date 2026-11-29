@@ -1489,6 +1489,23 @@ static void Cy_Tick(void)
                 }
                 hxSaid[k] = on;
             }
+            /* (2.18.19) joining / leaving as a companion, read off his answer on screen too - the hand-made result scripts in
+               Hunter.esp may never set FNVVRMCHunterMate, so his answers themselves set it here */
+            static const struct { const char *said; const char *src; const char *log; } hm[3] = {
+                { "two chromed out chooms", "int fnviV\nBegin Function { }\nset fnviV to 0\nif FNVVRMCHunterMate == 0\nif GetDeadCount FortCaesar > 0\nset FNVVRMCHunterMate to 4\n"
+                  "else\nset FNVVRMCHunterMate to 3\nendif\nset fnviV to 1\nendif\nSetFunctionValue fnviV\nEnd\n", "agreed to join you" },
+                { "head back to the clinic", "int fnviV\nBegin Function { }\nset fnviV to 0\nif FNVVRMCHunterMate == 1\nset FNVVRMCHunterMate to 2\nset fnviV to 1\nendif\nSetFunctionValue fnviV\nEnd\n", "heading back to the clinic" },
+                { "Back in action", "int fnviV\nBegin Function { }\nset fnviV to 0\nif FNVVRMCHunterMate == 2\nset FNVVRMCHunterMate to 1\nset fnviV to 1\nendif\nSetFunctionValue fnviV\nEnd\n", "back with you" } };
+            static bool hmSaid[3]; static void *hmScr[3]; static bool hmBad[3];
+            for (int k = 0; k < 3; k++) {
+                budget = 4000; bool on = dm && Cy_TileHasText(dm, hm[k].said, 0, &budget);
+                if (on && !hmSaid[k]) {
+                    if (!hmScr[k] && !hmBad[k]) { hmScr[k] = Cy_Compile(hm[k].src); hmBad[k] = !hmScr[k]; if (hmBad[k]) Log("Hunter companion: the game wouldn't take the script for \"%s\"", hm[k].said); }
+                    double r = 0; bool ran = hmScr[k] && Cy_CallNum(hmScr[k], 0, 0, &r);
+                    Log("Hunter companion: he said \"%s\" - %s", hm[k].said, !ran ? "the script didn't run" : r > 0.5 ? hm[k].log : "already done by his dialogue");
+                }
+                hmSaid[k] = on;
+            }
             /* Fiend ears: "50 caps a Fiend ear" */
             static bool fSaid = false; budget = 4000;
             bool fe = dm && Cy_TileHasText(dm, "caps a Fiend ear", 0, &budget);
@@ -1734,6 +1751,268 @@ static void Cy_LoadCb(void *r)
     Log("Cyberware: loaded %d implants with the game", g_cyN);
     g_cyFixStats = g_cyN > 0;
 }
+/* ===== Mantis blades drawn on your forearms (2.18.19): the Blender models (Data\NVSE\Plugins\FNVR\ArmBlades.bin) and their
+   deploy animation, drawn into the hands' pass. Blade colour and finish (shiny / matte) from the cyberware screen. ===== */
+typedef struct { uint8_t grp, cls; float col[4], metal, rough, em[3]; int nv, ni; float *pos, *nrm; uint16_t *idx; } MbMesh;
+typedef struct { char name[17]; int nFr; float *fr; int nm; MbMesh *m; } MbSet;
+static MbSet g_mbSet[8]; static int g_mblN = 0; static bool g_mbTried = false;
+static int g_mbColor = 0; static bool g_mbMatte = false;   /* INI [Cyberware] iBladeColor, bBladeMatte */
+static float g_mbFwdM = 0.0f, g_mbUpM = 0.0f, g_mbSideM = 0.0f;   /* INI [Cyberware] fBladeForward / fBladeUp / fBladeSide (metres) */
+#define MB_NCOL 8
+static const char *g_mbColName[MB_NCOL] = { "CHROME", "BLACK", "RED", "GOLD", "TEAL", "PURPLE", "WHITE", "GUNMETAL" };
+static const float g_mbColRgb[MB_NCOL][3] = { { 0.62f, 0.64f, 0.68f }, { 0.04f, 0.04f, 0.05f }, { 0.55f, 0.03f, 0.06f }, { 0.78f, 0.56f, 0.16f },
+                                              { 0.0f, 0.55f, 0.50f }, { 0.36f, 0.10f, 0.56f }, { 0.88f, 0.88f, 0.88f }, { 0.22f, 0.24f, 0.27f } };
+static float g_mbT[2] = { 0, 0 };            /* how far each hand's blade is out (0 in, 1 out) */
+static int   g_mbSetH[2] = { -1, -1 };       /* which model each hand shows */
+static bool  g_mbDraw[2];                    /* drawn this frame */
+static char *g_mbBone[2];                    /* the drawn hand bone it rides on */
+static float g_mbL[2][4][3];                 /* origin and model X/Y/Z in the bone's own axes (game units) */
+static char *g_mbCam = NULL;
+static float *g_mbVtx = NULL; static int g_mbVtxCap = 0;
+
+static void MB_Load(void)
+{
+    if (g_mbTried) return; g_mbTried = true;
+    char path[MAX_PATH]; snprintf(path, sizeof path, "%sFNVR\\ArmBlades.bin", g_pluginDir);
+    FILE *f = fopen(path, "rb");
+    if (!f) { Log("Mantis blades: %s isn't there - blades aren't drawn (their hits still work)", path); return; }
+    fseek(f, 0, SEEK_END); long sz = ftell(f); fseek(f, 0, SEEK_SET);
+    unsigned char *b = sz > 16 && sz < 64 * 1024 * 1024 ? (unsigned char *)malloc((size_t)sz) : NULL;
+    if (!b || fread(b, 1, (size_t)sz, f) != (size_t)sz) { fclose(f); free(b); Log("Mantis blades: couldn't read %s", path); return; }
+    fclose(f);
+    size_t o = 0, n = (size_t)sz; bool bad = false;
+    #define MB_NEED(k) do { if (o + (size_t)(k) > n) { bad = true; goto done; } } while (0)
+    MB_NEED(12); if (memcmp(b, "FNVRBLD1", 8)) { bad = true; goto done; } o = 8;
+    uint32_t ns; memcpy(&ns, b + o, 4); o += 4; if (ns > 8) ns = 8;
+    for (uint32_t s = 0; s < ns; s++) {
+        MbSet *S = &g_mbSet[s]; memset(S, 0, sizeof *S);
+        MB_NEED(20); memcpy(S->name, b + o, 16); S->name[16] = 0; o += 16;
+        uint32_t nf; memcpy(&nf, b + o, 4); o += 4; if (nf < 2 || nf > 1000) { bad = true; goto done; }
+        MB_NEED(3 * nf * 48); S->nFr = (int)nf; S->fr = (float *)malloc(3 * nf * 48); memcpy(S->fr, b + o, 3 * nf * 48); o += 3 * nf * 48;
+        MB_NEED(4); uint32_t nm; memcpy(&nm, b + o, 4); o += 4; if (nm > 64) { bad = true; goto done; }
+        S->m = (MbMesh *)calloc(nm, sizeof(MbMesh)); S->nm = (int)nm;
+        for (uint32_t k = 0; k < nm; k++) {
+            MbMesh *M = &S->m[k]; MB_NEED(56);
+            M->grp = b[o]; M->cls = b[o + 1]; memcpy(M->col, b + o + 4, 16); memcpy(&M->metal, b + o + 20, 4); memcpy(&M->rough, b + o + 24, 4);
+            memcpy(M->em, b + o + 28, 12); uint32_t nv, ni; memcpy(&nv, b + o + 40, 4); memcpy(&ni, b + o + 44, 4); o += 48;
+            if (nv > 65535 || ni > 600000 || M->grp > 2) { bad = true; goto done; }
+            MB_NEED((size_t)nv * 24 + (size_t)ni * 2);
+            M->nv = (int)nv; M->ni = (int)ni;
+            M->pos = (float *)malloc(nv * 12); memcpy(M->pos, b + o, nv * 12); o += nv * 12;
+            M->nrm = (float *)malloc(nv * 12); memcpy(M->nrm, b + o, nv * 12); o += nv * 12;
+            M->idx = (uint16_t *)malloc(ni * 2); memcpy(M->idx, b + o, ni * 2); o += ni * 2;
+            for (uint32_t q = 0; q < ni; q++) if (M->idx[q] >= nv) M->idx[q] = 0;
+            if ((int)nv > g_mbVtxCap) g_mbVtxCap = (int)nv;
+        }
+        g_mblN = (int)s + 1;
+    }
+done:
+    #undef MB_NEED
+    free(b);
+    if (bad) { Log("Mantis blades: %s is damaged (stopped at byte %u of %u) - %d model(s) usable", path, (unsigned)o, (unsigned)n, g_mblN); }
+    if (g_mbVtxCap) g_mbVtx = (float *)malloc((size_t)g_mbVtxCap * 24);
+    if (!g_mbVtx) g_mblN = 0;
+    Log("Mantis blades: %d blade model(s) loaded from ArmBlades.bin", g_mblN);
+}
+static int MB_Find(const char *nm) { for (int s = 0; s < g_mblN; s++) if (!strcmp(g_mbSet[s].name, nm)) return s; return -1; }
+
+/* (render hook, each frame, after the arms are posed) which blades show, how far out, and where on the forearm */
+static void MB_Prepare(char *cam, bool armsPosed)
+{
+    static double last = 0; double now = QpcMs(); float dt = last > 0 ? (float)((now - last) / 1000.0) : 0.0f; last = now;
+    if (dt > 0.1f) dt = 0.1f;
+    g_mbWantF = false; g_mbDraw[0] = g_mbDraw[1] = false; g_mbCam = cam;
+    if (!g_cyOn || !armsPosed || !cam) { g_mbT[0] = g_mbT[1] = 0; return; }
+    if (g_cyArmKindH[0] != 1 && g_cyArmKindH[1] != 1) { g_mbT[0] = g_mbT[1] = 0; return; }
+    MB_Load(); if (!g_mblN) return;
+    int wt = PlayerWeaponType(); bool fists = PlayerWeaponOut() && wt <= 0 && wt > -2;
+    bool quiet = !g_menuCached && !g_pipOpen;
+    for (int h = 0; h < 2; h++) {
+        if (g_cyArmKindH[h] != 1) { g_mbT[h] = 0; continue; }
+        static const char *kn[4] = { "Kinetic", "Thermal", "Shock", "Toxin" };
+        int fx = g_cyArmFxH[h]; if (fx < 0 || fx > 3) fx = 0;
+        char nm[24]; snprintf(nm, sizeof nm, "%s_%s", kn[fx], h ? "R" : "L");
+        int s = MB_Find(nm); if (s < 0) s = MB_Find(h ? "Kinetic_R" : "Kinetic_L"); if (s < 0) s = 0;
+        g_mbSetH[h] = s;
+        bool out = fists && quiet && g_handWOk[h] && !g_holding[h];
+        float rate = out ? 1.0f / 0.45f : -1.0f / 0.35f;
+        g_mbT[h] += rate * dt; if (g_mbT[h] < 0) g_mbT[h] = 0; if (g_mbT[h] > 1) g_mbT[h] = 1;
+        if (g_mbT[h] <= 0.001f || !quiet) continue;
+        char *hb = g_bones[h][B_HAND];
+        if (!hb || IsBadReadPtr(hb, 0xC0) || !AsNode(hb)) continue;
+        const float *R = (const float *)(hb + NIAV_WORLD_ROTATE);
+        /* the forearm's axes in the world: forward = wrist to knuckles, up = the back of the hand */
+        float fwd[3], up[3], rt[3];
+        if (g_fingerDirOk[h]) memcpy(fwd, g_fingerDirW[h], 12); else for (int i = 0; i < 3; i++) fwd[i] = -g_handWR[h][i][2];
+        if (g_palm[h].ok) for (int i = 0; i < 3; i++) up[i] = -(g_handWR[h][i][0] * g_palm[h].n[0] + g_handWR[h][i][1] * g_palm[h].n[1] + g_handWR[h][i][2] * g_palm[h].n[2]);
+        else for (int i = 0; i < 3; i++) up[i] = g_handWR[h][i][1];
+        float fl = V3Len(fwd); if (fl < 1e-4f) continue; for (int i = 0; i < 3; i++) fwd[i] /= fl;
+        float d = V3Dot(up, fwd); for (int i = 0; i < 3; i++) up[i] -= fwd[i] * d;
+        float ul = V3Len(up); if (ul < 1e-4f) continue; for (int i = 0; i < 3; i++) up[i] /= ul;
+        rt[0] = fwd[1] * up[2] - fwd[2] * up[1]; rt[1] = fwd[2] * up[0] - fwd[0] * up[2]; rt[2] = fwd[0] * up[1] - fwd[1] * up[0];   /* (X = Y x Z) */
+        float sc = *(const float *)(hb + NIAV_WORLD_SCALE); if (!(sc > 0.0001f && sc < 1000.0f)) sc = 1.0f;
+        float u = g_unitsPerMeter, off[3];
+        for (int i = 0; i < 3; i++) off[i] = (fwd[i] * g_mbFwdM + up[i] * g_mbUpM + rt[i] * g_mbSideM * (h ? 1.0f : -1.0f)) * u;
+        /* (kept in the bone's own axes, so each eye draws it where that eye's arm is drawn) */
+        const float *ax[4] = { off, rt, fwd, up };
+        for (int a = 0; a < 4; a++) for (int j = 0; j < 3; j++) {
+            float v = R[0 * 3 + j] * ax[a][0] + R[1 * 3 + j] * ax[a][1] + R[2 * 3 + j] * ax[a][2];
+            g_mbL[h][a][j] = a == 0 ? v / sc : v * u / sc;
+        }
+        g_mbBone[h] = hb; g_mbDraw[h] = true; g_mbWantF = true;
+    }
+}
+
+/* (inside the game's drawing, at the first draw of the hands' pass) */
+static void MB_Pass(IDirect3DDevice9 *dev)
+{
+    char *cam = g_mbCam;
+    if (!cam || !g_mblN || IsBadReadPtr(cam, 0xF0)) return;
+    D3DMATRIX P, Vw;
+    if (FAILED(IDirect3DDevice9_GetTransform(dev, D3DTS_PROJECTION, &P)) || FAILED(IDirect3DDevice9_GetTransform(dev, D3DTS_VIEW, &Vw))) return;
+    const float *Cp = (const float *)(cam + NIAV_WORLD_TRANSLATE);
+    float t[3] = { Vw._41, Vw._42, Vw._43 };
+    float Rv[3][3] = { { Vw._11, Vw._12, Vw._13 }, { Vw._21, Vw._22, Vw._23 }, { Vw._31, Vw._32, Vw._33 } };
+    float Cv[3]; for (int j = 0; j < 3; j++) Cv[j] = -(t[0] * Rv[j][0] + t[1] * Rv[j][1] + t[2] * Rv[j][2]);
+    float dc[3]; V3Sub(dc, Cv, Cp); float off = V3Len(dc);
+    bool persp = fabsf(P._34 - 1.0f) < 0.02f && fabsf(P._44) < 0.02f && P._11 > 0.05f && P._22 > 0.05f && P._33 > 0.3f && P._33 < 2.0f && P._43 < 0.0f;
+    float rowLen = sqrtf(Rv[0][0] * Rv[0][0] + Rv[0][1] * Rv[0][1] + Rv[0][2] * Rv[0][2]);
+    bool relative = persp && fabsf(rowLen - 1.0f) < 0.05f && off > 8.0f && V3Len(Cv) < 3.0f;
+    bool ok = persp && fabsf(rowLen - 1.0f) < 0.05f && (off <= 8.0f || relative);
+    { static int lg = 0; if (lg < 2) { lg++; Log("Mantis blades: drawing on your forearms: %s%s", ok ? "working" : "the game's camera doesn't match - not drawn", relative ? " (camera-centred)" : ""); } }
+    if (!ok) return;
+    static const D3DRENDERSTATETYPE rsList[] = { D3DRS_ZENABLE, D3DRS_ZWRITEENABLE, D3DRS_ZFUNC, D3DRS_ALPHABLENDENABLE, D3DRS_ALPHATESTENABLE,
+        D3DRS_STENCILENABLE, D3DRS_SCISSORTESTENABLE, D3DRS_CULLMODE, D3DRS_LIGHTING, D3DRS_FOGENABLE, D3DRS_COLORWRITEENABLE,
+        D3DRS_COLORWRITEENABLE1, D3DRS_COLORWRITEENABLE2, D3DRS_COLORWRITEENABLE3, D3DRS_CLIPPLANEENABLE, D3DRS_DEPTHBIAS,
+        D3DRS_SLOPESCALEDEPTHBIAS, D3DRS_FILLMODE, D3DRS_VERTEXBLEND, D3DRS_INDEXEDVERTEXBLENDENABLE, D3DRS_CLIPPING, D3DRS_SRGBWRITEENABLE,
+        D3DRS_SPECULARENABLE, D3DRS_LOCALVIEWER, D3DRS_NORMALIZENORMALS, D3DRS_AMBIENT, D3DRS_COLORVERTEX, D3DRS_DIFFUSEMATERIALSOURCE,
+        D3DRS_SPECULARMATERIALSOURCE, D3DRS_AMBIENTMATERIALSOURCE, D3DRS_EMISSIVEMATERIALSOURCE, D3DRS_SHADEMODE, D3DRS_TEXTUREFACTOR };
+    enum { NRS = sizeof rsList / sizeof rsList[0] };
+    DWORD rsSave[NRS]; for (int i = 0; i < NRS; i++) IDirect3DDevice9_GetRenderState(dev, rsList[i], &rsSave[i]);
+    static const D3DTEXTURESTAGESTATETYPE tsList[] = { D3DTSS_COLOROP, D3DTSS_COLORARG1, D3DTSS_COLORARG2, D3DTSS_ALPHAOP, D3DTSS_ALPHAARG1, D3DTSS_TEXCOORDINDEX, D3DTSS_TEXTURETRANSFORMFLAGS };
+    enum { NTS = sizeof tsList / sizeof tsList[0] };
+    DWORD ts0[NTS], ts1op = 0, ts1aop = 0; for (int i = 0; i < NTS; i++) IDirect3DDevice9_GetTextureStageState(dev, 0, tsList[i], &ts0[i]);
+    IDirect3DDevice9_GetTextureStageState(dev, 1, D3DTSS_COLOROP, &ts1op); IDirect3DDevice9_GetTextureStageState(dev, 1, D3DTSS_ALPHAOP, &ts1aop);
+    IDirect3DBaseTexture9 *tex0 = NULL; IDirect3DDevice9_GetTexture(dev, 0, &tex0);
+    D3DLIGHT9 l0s, l1s; BOOL l0e = FALSE, l1e = FALSE, l2e = FALSE, l3e = FALSE; bool l0ok = SUCCEEDED(IDirect3DDevice9_GetLight(dev, 0, &l0s)), l1ok = SUCCEEDED(IDirect3DDevice9_GetLight(dev, 1, &l1s));
+    IDirect3DDevice9_GetLightEnable(dev, 0, &l0e); IDirect3DDevice9_GetLightEnable(dev, 1, &l1e); IDirect3DDevice9_GetLightEnable(dev, 2, &l2e); IDirect3DDevice9_GetLightEnable(dev, 3, &l3e);
+    D3DMATERIAL9 matSave; IDirect3DDevice9_GetMaterial(dev, &matSave);
+    D3DMATRIX Wsave; IDirect3DDevice9_GetTransform(dev, D3DTS_WORLD, &Wsave);
+    IDirect3DVertexShader9 *vsSave = NULL; IDirect3DDevice9_GetVertexShader(dev, &vsSave);
+    IDirect3DPixelShader9 *psSave = NULL; IDirect3DDevice9_GetPixelShader(dev, &psSave);
+    IDirect3DVertexDeclaration9 *declSave = NULL; IDirect3DDevice9_GetVertexDeclaration(dev, &declSave);
+    DWORD fvfSave = 0; IDirect3DDevice9_GetFVF(dev, &fvfSave);
+    IDirect3DVertexBuffer9 *vbSave = NULL; UINT vbOff = 0, vbStride = 0; IDirect3DDevice9_GetStreamSource(dev, 0, &vbSave, &vbOff, &vbStride);
+    IDirect3DIndexBuffer9 *ibSave = NULL; IDirect3DDevice9_GetIndices(dev, &ibSave);
+
+    D3DMATRIX I; memset(&I, 0, sizeof I); I._11 = I._22 = I._33 = I._44 = 1.0f;
+    IDirect3DDevice9_SetTransform(dev, D3DTS_WORLD, &I);
+    IDirect3DDevice9_SetVertexShader(dev, NULL); IDirect3DDevice9_SetPixelShader(dev, NULL);
+    IDirect3DDevice9_SetFVF(dev, D3DFVF_XYZ | D3DFVF_NORMAL);
+    IDirect3DDevice9_SetTexture(dev, 0, NULL);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1); IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_COLORARG1, D3DTA_DIFFUSE);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1); IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE);
+    IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_TEXCOORDINDEX, 0); IDirect3DDevice9_SetTextureStageState(dev, 0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+    IDirect3DDevice9_SetTextureStageState(dev, 1, D3DTSS_COLOROP, D3DTOP_DISABLE); IDirect3DDevice9_SetTextureStageState(dev, 1, D3DTSS_ALPHAOP, D3DTOP_DISABLE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ZENABLE, D3DZB_TRUE); IDirect3DDevice9_SetRenderState(dev, D3DRS_ZWRITEENABLE, TRUE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, FALSE); IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHATESTENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_STENCILENABLE, FALSE); IDirect3DDevice9_SetRenderState(dev, D3DRS_SCISSORTESTENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_NONE); IDirect3DDevice9_SetRenderState(dev, D3DRS_FOGENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE, 0xF);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE1, 0); IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE2, 0); IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE3, 0);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_CLIPPLANEENABLE, 0); IDirect3DDevice9_SetRenderState(dev, D3DRS_DEPTHBIAS, 0); IDirect3DDevice9_SetRenderState(dev, D3DRS_SLOPESCALEDEPTHBIAS, 0);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_FILLMODE, D3DFILL_SOLID); IDirect3DDevice9_SetRenderState(dev, D3DRS_VERTEXBLEND, D3DVBF_DISABLE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_INDEXEDVERTEXBLENDENABLE, FALSE); IDirect3DDevice9_SetRenderState(dev, D3DRS_CLIPPING, TRUE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SRGBWRITEENABLE, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_LIGHTING, TRUE); IDirect3DDevice9_SetRenderState(dev, D3DRS_NORMALIZENORMALS, TRUE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SPECULARENABLE, g_mbMatte ? FALSE : TRUE); IDirect3DDevice9_SetRenderState(dev, D3DRS_LOCALVIEWER, TRUE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_AMBIENT, D3DCOLOR_XRGB(70, 72, 78)); IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORVERTEX, FALSE);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_DIFFUSEMATERIALSOURCE, D3DMCS_MATERIAL); IDirect3DDevice9_SetRenderState(dev, D3DRS_SPECULARMATERIALSOURCE, D3DMCS_MATERIAL);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_AMBIENTMATERIALSOURCE, D3DMCS_MATERIAL); IDirect3DDevice9_SetRenderState(dev, D3DRS_EMISSIVEMATERIALSOURCE, D3DMCS_MATERIAL);
+    IDirect3DDevice9_SetRenderState(dev, D3DRS_SHADEMODE, D3DSHADE_GOURAUD);
+    /* a key light from above and over your shoulder, a soft fill from below */
+    D3DLIGHT9 L; memset(&L, 0, sizeof L); L.Type = D3DLIGHT_DIRECTIONAL;
+    const float *Cw = (const float *)(cam + NIAV_WORLD_ROTATE);
+    float camF[3] = { Cw[0], Cw[3], Cw[6] };   /* (the camera's forward) */
+    L.Direction.x = camF[0] * 0.55f; L.Direction.y = camF[1] * 0.55f; L.Direction.z = -0.85f;
+    L.Diffuse.r = L.Diffuse.g = L.Diffuse.b = 0.95f; L.Specular.r = L.Specular.g = L.Specular.b = 1.0f;
+    IDirect3DDevice9_SetLight(dev, 0, &L); IDirect3DDevice9_LightEnable(dev, 0, TRUE);
+    D3DLIGHT9 L2 = L; L2.Direction.x = -camF[0] * 0.3f; L2.Direction.y = -camF[1] * 0.3f; L2.Direction.z = 0.7f;
+    L2.Diffuse.r = 0.25f; L2.Diffuse.g = 0.27f; L2.Diffuse.b = 0.32f; L2.Specular.r = L2.Specular.g = L2.Specular.b = 0.0f;
+    IDirect3DDevice9_SetLight(dev, 1, &L2); IDirect3DDevice9_LightEnable(dev, 1, TRUE);
+    IDirect3DDevice9_LightEnable(dev, 2, FALSE); IDirect3DDevice9_LightEnable(dev, 3, FALSE);
+    int drawn = 0;
+    for (int h = 0; h < 2; h++) {
+        if (!g_mbDraw[h]) continue;
+        char *hb = g_mbBone[h]; if (!hb || IsBadReadPtr(hb, 0xC0) || hb != g_bones[h][B_HAND]) continue;
+        MbSet *S = &g_mbSet[g_mbSetH[h] >= 0 && g_mbSetH[h] < g_mblN ? g_mbSetH[h] : 0];
+        const float *R = (const float *)(hb + NIAV_WORLD_ROTATE), *T = (const float *)(hb + NIAV_WORLD_TRANSLATE);
+        float sc = *(const float *)(hb + NIAV_WORLD_SCALE); if (!(sc > 0.0001f && sc < 1000.0f)) sc = 1.0f;
+        float B[4][3];   /* origin, X, Y, Z in the world (X/Y/Z per model metre) */
+        for (int a = 0; a < 4; a++) for (int i = 0; i < 3; i++) B[a][i] = sc * (R[i * 3] * g_mbL[h][a][0] + R[i * 3 + 1] * g_mbL[h][a][1] + R[i * 3 + 2] * g_mbL[h][a][2]);
+        for (int i = 0; i < 3; i++) B[0][i] += T[i] - (relative ? Cp[i] : 0.0f);
+        /* the animation frame: eased, between two of the sampled frames */
+        float e = g_mbT[h]; e = e * e * (3.0f - 2.0f * e);
+        float fp = e * (float)(S->nFr - 1); int f0 = (int)fp; if (f0 >= S->nFr - 1) f0 = S->nFr - 2; float fw = fp - (float)f0;
+        float G[3][12];
+        for (int g = 0; g < 3; g++) { const float *a = S->fr + ((size_t)g * S->nFr + f0) * 12, *c = a + 12; for (int k = 0; k < 12; k++) G[g][k] = a[k] + (c[k] - a[k]) * fw; }
+        for (int q = 0; q < S->nm; q++) {
+            MbMesh *M = &S->m[q]; if (M->nv <= 0 || M->ni < 3) continue;
+            const float *g = G[M->grp];
+            float W[3][4];   /* model-to-world for this piece */
+            for (int i = 0; i < 3; i++) {
+                for (int c = 0; c < 3; c++) W[i][c] = B[1][i] * g[0 * 4 + c] + B[2][i] * g[1 * 4 + c] + B[3][i] * g[2 * 4 + c];
+                W[i][3] = B[0][i] + B[1][i] * g[3] + B[2][i] * g[7] + B[3][i] * g[11];
+            }
+            float *o = g_mbVtx;
+            for (int k = 0; k < M->nv; k++, o += 6) {
+                const float *v = M->pos + k * 3, *nn = M->nrm + k * 3;
+                for (int i = 0; i < 3; i++) { o[i] = W[i][0] * v[0] + W[i][1] * v[1] + W[i][2] * v[2] + W[i][3]; o[3 + i] = W[i][0] * nn[0] + W[i][1] * nn[1] + W[i][2] * nn[2]; }
+            }
+            /* its look: the blade's colour on the steel, the edge bright, the accents (thermal glow) as modelled */
+            float col[3] = { 0.6f, 0.62f, 0.66f }, em[3] = { 0, 0, 0 }, spec = g_mbMatte ? 0.0f : 0.9f, pw = g_mbMatte ? 4.0f : 48.0f;
+            int cc = g_mbColor >= 0 && g_mbColor < MB_NCOL ? g_mbColor : 0;
+            switch (M->cls) {
+            case 0: memcpy(col, g_mbColRgb[cc], 12); break;
+            case 1: col[0] = col[1] = 0.07f; col[2] = 0.08f; spec *= 0.5f; break;
+            case 2: if (M->em[0] + M->em[1] + M->em[2] > 0.01f) { memcpy(col, M->col, 12); for (int i = 0; i < 3; i++) em[i] = fminf(M->col[i] * 0.85f, 1.0f); }
+                    else { col[0] = 0.86f; col[1] = 0.88f; col[2] = 0.92f; spec = g_mbMatte ? 0.15f : 1.0f; pw = g_mbMatte ? 6.0f : 80.0f; } break;
+            case 3: memcpy(col, M->col, 12); if (M->em[0] + M->em[1] + M->em[2] > 0.01f) for (int i = 0; i < 3; i++) em[i] = fminf(M->col[i] * 0.9f, 1.0f); break;
+            default: col[0] = col[1] = 0.24f; col[2] = 0.26f; break;
+            }
+            D3DMATERIAL9 mt; memset(&mt, 0, sizeof mt);
+            mt.Diffuse.r = col[0]; mt.Diffuse.g = col[1]; mt.Diffuse.b = col[2]; mt.Diffuse.a = 1.0f;
+            mt.Ambient = mt.Diffuse; mt.Specular.r = mt.Specular.g = mt.Specular.b = spec; mt.Specular.a = 1.0f; mt.Power = pw;
+            mt.Emissive.r = em[0]; mt.Emissive.g = em[1]; mt.Emissive.b = em[2];
+            IDirect3DDevice9_SetMaterial(dev, &mt);
+            if (SUCCEEDED(IDirect3DDevice9_DrawIndexedPrimitiveUP(dev, D3DPT_TRIANGLELIST, 0, (UINT)M->nv, (UINT)(M->ni / 3), M->idx, D3DFMT_INDEX16, g_mbVtx, 24))) drawn++;
+        }
+    }
+    /* put it all back for the game's own draw */
+    for (int i = 0; i < NRS; i++) IDirect3DDevice9_SetRenderState(dev, rsList[i], rsSave[i]);
+    for (int i = 0; i < NTS; i++) IDirect3DDevice9_SetTextureStageState(dev, 0, tsList[i], ts0[i]);
+    IDirect3DDevice9_SetTextureStageState(dev, 1, D3DTSS_COLOROP, ts1op); IDirect3DDevice9_SetTextureStageState(dev, 1, D3DTSS_ALPHAOP, ts1aop);
+    IDirect3DDevice9_SetTexture(dev, 0, tex0); if (tex0) IDirect3DBaseTexture9_Release(tex0);
+    if (l0ok) IDirect3DDevice9_SetLight(dev, 0, &l0s); if (l1ok) IDirect3DDevice9_SetLight(dev, 1, &l1s);
+    IDirect3DDevice9_LightEnable(dev, 0, l0e); IDirect3DDevice9_LightEnable(dev, 1, l1e); IDirect3DDevice9_LightEnable(dev, 2, l2e); IDirect3DDevice9_LightEnable(dev, 3, l3e);
+    IDirect3DDevice9_SetMaterial(dev, &matSave);
+    IDirect3DDevice9_SetTransform(dev, D3DTS_WORLD, &Wsave);
+    IDirect3DDevice9_SetVertexShader(dev, vsSave); if (vsSave) IDirect3DVertexShader9_Release(vsSave);
+    IDirect3DDevice9_SetPixelShader(dev, psSave); if (psSave) IDirect3DPixelShader9_Release(psSave);
+    if (declSave) { IDirect3DDevice9_SetVertexDeclaration(dev, declSave); IDirect3DVertexDeclaration9_Release(declSave); }
+    else IDirect3DDevice9_SetFVF(dev, fvfSave);
+    IDirect3DDevice9_SetStreamSource(dev, 0, vbSave, vbOff, vbStride); if (vbSave) IDirect3DVertexBuffer9_Release(vbSave);
+    IDirect3DDevice9_SetIndices(dev, ibSave); if (ibSave) IDirect3DIndexBuffer9_Release(ibSave);
+    static int dl = 0; if (dl++ < 3) Log("Mantis blades: drawn (%d pieces, %s %s)", drawn, g_mbColName[g_mbColor >= 0 && g_mbColor < MB_NCOL ? g_mbColor : 0], g_mbMatte ? "matte" : "shiny");
+}
+static void MB_SaveIni(void)
+{
+    char b[8]; snprintf(b, sizeof b, "%d", g_mbColor);
+    WritePrivateProfileStringA("Cyberware", "iBladeColor", b, g_iniPath);
+    WritePrivateProfileStringA("Cyberware", "bBladeMatte", g_mbMatte ? "1" : "0", g_iniPath);
+}
+
 static void Cy_NewGameCb(void *r) { (void)r; Cy_Reset("new game"); Log("Cyberware: new game - no implants"); }
 static void Cyber_Init(NVSEInterface *nvse, PluginHandle h)
 {
@@ -1742,6 +2021,11 @@ static void Cyber_Init(NVSEInterface *nvse, PluginHandle h)
     g_cyOnIni = GetPrivateProfileIntA("Cyberware", "bEnabled", 1, g_iniPath) != 0; g_cyOn = false;   /* (on once the add-on is found loaded) */
     g_cyAnywhere = GetPrivateProfileIntA("Cyberware", "bRipperdocAnywhere", 0, g_iniPath) != 0;
     g_cyEnemies = GetPrivateProfileIntA("Cyberware", "bChromedEnemies", 1, g_iniPath) != 0;
+    g_mbColor = GetPrivateProfileIntA("Cyberware", "iBladeColor", 0, g_iniPath); if (g_mbColor < 0 || g_mbColor >= MB_NCOL) g_mbColor = 0;
+    g_mbMatte = GetPrivateProfileIntA("Cyberware", "bBladeMatte", 0, g_iniPath) != 0;
+    { char b[32]; GetPrivateProfileStringA("Cyberware", "fBladeForward", "0", b, sizeof b, g_iniPath); g_mbFwdM = (float)atof(b);
+      GetPrivateProfileStringA("Cyberware", "fBladeUp", "0", b, sizeof b, g_iniPath); g_mbUpM = (float)atof(b);
+      GetPrivateProfileStringA("Cyberware", "fBladeSide", "0", b, sizeof b, g_iniPath); g_mbSideM = (float)atof(b); }
     g_ceDualAxis = GetPrivateProfileIntA("Cyberware", "iDualMirrorAxis", 2, g_iniPath); if (g_ceDualAxis < 0 || g_ceDualAxis > 2) g_ceDualAxis = 2;
     g_ser = (NVSESerializationInterface *)nvse->QueryInterface(kInterface_Serialization);
     if (g_ser && g_ser->SetSaveCallback && g_ser->SetLoadCallback) {
@@ -1792,6 +2076,9 @@ static void Cyber_Open(bool atDoc)
 #define CY_LISTMAX 64
 #define CY_MOREY0 (CY_Y0 + CY_ROWS * CY_ITH)
 #define CY_MOREY1 (CY_MOREY0 + 56)
+static bool Cy_IsBladeId(const char *id) { return !strncmp(id, "arm_", 4) && !strstr(id, "mech") && !strstr(id, "launch") && (strstr(id, "kinetic") || strstr(id, "thermal") || strstr(id, "shock") || strstr(id, "toxin") || strstr(id, "quickie")); }
+#define CY_BLY0 1010
+#define CY_BLY1 1070
 static void Cy_Btn(int x0, int y0, int x1, int y1, const char *s, bool sel, bool enabled, COLORREF c)
 {
     if (sel) Set_Fill(x0, y0, x1, y1, enabled ? c : CY_DIM);
@@ -1875,6 +2162,12 @@ static void Cy_Draw(void)
             Set_Text(g_setFontSmall, CY_RED, CY_RX0 + 48, ey, CY_RX1 - 20, ey + 40, sp, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
         }
         int mid = (CY_RX0 + CY_RX1) / 2;
+        if (Cy_IsBladeId(c->id)) {   /* (2.18.19) the blades' look - for every blade you have, any time */
+            snprintf(t, sizeof t, "BLADE COLOUR:  %s", g_mbColName[g_mbColor >= 0 && g_mbColor < MB_NCOL ? g_mbColor : 0]);
+            Cy_Btn(CY_RX0 + 22, CY_BLY0, mid - 10, CY_BLY1, t, g_cyHoverKind == 5 && g_cyHoverIdx == 0, true, CY_TEAL);
+            snprintf(t, sizeof t, "FINISH:  %s", g_mbMatte ? "MATTE" : "SHINY");
+            Cy_Btn(mid + 10, CY_BLY0, CY_RX1 - 22, CY_BLY1, t, g_cyHoverKind == 5 && g_cyHoverIdx == 1, true, CY_TEAL);
+        }
         snprintf(t, sizeof t, "INSTALL  %d C", Cy_Price(c));
         Cy_Btn(CY_RX0 + 22, CY_BTNY0, mid - 10, CY_BTNY1, t, (g_cyCol == 2 && g_cyBtn == 0) || (g_cyHoverKind == 3 && g_cyHoverIdx == 0), doc && !inst, CY_TEAL);
         { int ii = Cy_InstIdx(c->id); snprintf(t, sizeof t, "REMOVE  +%d C", ii >= 0 ? Cy_Paid(&g_cyInst[ii], c) : Cy_Price(c)); }
@@ -1944,6 +2237,7 @@ static void Cy_Update(const VRControllerState_t *mv, const VRControllerState_t *
         if (px >= CY_LX0 && px <= CY_LX1 && py >= CY_Y0 && py < CY_Y0 + CY_NSLOT * CY_SLH) { hk = 1; hi = (int)((py - CY_Y0) / CY_SLH); }
         else if (px >= CY_RX0 && px <= CY_RX1 && py >= CY_Y0 && py < CY_Y0 + (ni - g_cyTop < CY_ROWS ? ni - g_cyTop : CY_ROWS) * CY_ITH) { hk = 2; hi = g_cyTop + (int)((py - CY_Y0) / CY_ITH); }
         else if (ni > CY_ROWS && px >= CY_RX0 && px <= CY_RX1 && py >= CY_MOREY0 && py < CY_MOREY1) { hk = 4; hi = px < (CY_RX0 + CY_RX1) / 2 ? 0 : 1; }
+        else if (ni && Cy_IsBladeId(it[g_cyItem < ni ? g_cyItem : 0]->id) && py >= CY_BLY0 && py <= CY_BLY1 && px >= CY_RX0 && px <= CY_RX1) { hk = 5; hi = px < (CY_RX0 + CY_RX1) / 2 ? 0 : 1; }
         else if (py >= CY_BTNY0 && py <= CY_BTNY1 && px >= CY_RX0 && px <= CY_RX1) { hk = 3; hi = px < (CY_RX0 + CY_RX1) / 2 ? 0 : 1; }
     }
     if (hk != g_cyHoverKind || hi != g_cyHoverIdx) { g_cyHoverKind = hk; g_cyHoverIdx = hi; g_setDirty = true; if (hk) Set_Buzz(250); }
@@ -1951,6 +2245,11 @@ static void Cy_Update(const VRControllerState_t *mv, const VRControllerState_t *
         if (hk == 1) { g_cySlot = hi; g_cyItem = 0; g_cyTop = 0; g_cyCol = 0; Set_Buzz(700); }
         else if (hk == 2) { g_cyItem = hi; g_cyCol = 1; Set_Buzz(700); }
         else if (hk == 3) { g_cyCol = 2; g_cyBtn = hi; Cy_Press(hi); }
+        else if (hk == 5) {   /* blade colour (next one) / finish (shiny <-> matte), kept in FNVR.ini */
+            if (hi == 0) g_mbColor = (g_mbColor + 1) % MB_NCOL; else g_mbMatte = !g_mbMatte;
+            MB_SaveIni(); Set_Buzz(600);
+            Log("Mantis blades: look set to %s, %s", g_mbColName[g_mbColor], g_mbMatte ? "matte" : "shiny");
+        }
         else if (hk == 4) {   /* a page back or on */
             int to = hi ? g_cyTop + CY_ROWS : g_cyTop - CY_ROWS; if (to > ni - CY_ROWS) to = ni - CY_ROWS; if (to < 0) to = 0;
             g_cyTop = to; g_cyItem = to; g_cyCol = 1; Set_Buzz(500);
@@ -1996,3 +2295,4 @@ static void Cy_Update(const VRControllerState_t *mv, const VRControllerState_t *
 
 /* (FNVR settings > Cyberware: the page opened from the settings list - B goes back to it) */
 static void Cy_EnterFromSettings(void) { g_cyFromDoc = false; g_cyCol = 0; g_cyMsgUntil = 0; Cy_Refresh(); }
+
