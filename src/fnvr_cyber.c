@@ -265,7 +265,11 @@ static void *Cy_Compile(const char *src)
 {
     if (!g_scriptIntf || !g_scriptIntf->CompileScript) return NULL;
     void *s = g_scriptIntf->CompileScript(src);
-    if (!s) Log("Cyberware: the game wouldn't take a script command: %.80s", src);
+    if (!s) {   /* (the whole script, one line at a time, so the refused one can be fixed) */
+        char flat[1600]; size_t k = 0;
+        for (const char *c = src; *c && k + 3 < sizeof flat; c++) { if (*c == '\n') { flat[k++] = ' '; flat[k++] = '|'; flat[k++] = ' '; } else flat[k++] = *c; }
+        flat[k] = 0; Log("Cyberware: the game wouldn't take a script command: %s", flat);
+    }
     return s;
 }
 static bool Cy_CallNum(void *scr, int nArgs, int a1, double *out)

@@ -371,14 +371,20 @@ static char *Ce_NextFoe(char *last)
     static void *s = NULL; static int tries = 0;
     /* (2.13.1: the 2.10 version used 'break' inside 'while' and the game wouldn't compile it - so no character ever
        got chrome; a loop with a done flag instead, and a Label/GoTo version if that is refused too) */
+    /* (2.18.13: both of these were refused in the game - a bare reference as a condition ('while rW', 'if rW'); this one is
+       written like the scripts the game takes: 'while rW != 0', no bare reference, no elseif) */
     static const char *const src[] = {
+        "ref rLast\nref rW\nref rOut\nint iSeen\nint iDone\nBegin Function { rLast }\nset iSeen to 0\nset iDone to 0\nif rLast == 0\nset iSeen to 1\nendif\n"
+        "set rW to GetFirstRef 200 1\nwhile rW != 0\nif iDone == 0\nif iSeen == 1\nif rW.GetDead == 0\nset rOut to rW\nset iDone to 1\nendif\nendif\n"
+        "if rW == rLast\nset iSeen to 1\nendif\nendif\nset rW to GetNextRef\nloop\nSetFunctionValue rOut\nEnd\n",
         "ref rLast\nref rW\nref rOut\nint iSeen\nBegin Function { rLast }\nset iSeen to 0\nif rLast == 0\nset iSeen to 1\nendif\n"
         "set rW to GetFirstRef 200 1\nwhile rW\nif rOut == 0\nif iSeen\nif rW.GetDead == 0\nset rOut to rW\nendif\nelseif rW == rLast\nset iSeen to 1\nendif\nendif\n"
         "set rW to GetNextRef\nloop\nSetFunctionValue rOut\nEnd\n",
         "ref rLast\nref rW\nref rOut\nshort iSeen\nBegin Function { rLast }\nset iSeen to 0\nif rLast == 0\nset iSeen to 1\nendif\n"
         "set rW to GetFirstRef 200 1\nLabel 1\nif rW\nif rOut == 0\nif iSeen\nif rW.GetDead == 0\nset rOut to rW\nendif\nelseif rW == rLast\nset iSeen to 1\nendif\nendif\n"
         "set rW to GetNextRef\nGoTo 1\nendif\nSetFunctionValue rOut\nEnd\n" };
-    while (!s && tries < 2) s = Cy_Compile(src[tries++]);
+    while (!s && tries < 3) s = Cy_Compile(src[tries++]);
+    static bool said = false; if (s && !said) { said = true; Log("Chromed characters: the character finder is working (version %d of 3)", tries); }
     if (!s || !g_scriptIntf || !g_scriptIntf->CallFunction) return NULL;
     struct { union { double num; void *form; } u; uint8_t type; uint8_t pad[23]; } res; memset(&res, 0, sizeof res);
     if (!((CallFn_t)g_scriptIntf->CallFunction)(s, GetPlayer(), NULL, &res, 1, last) || res.type != 2) return NULL;
