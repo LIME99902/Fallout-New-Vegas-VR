@@ -222,6 +222,7 @@ static float Cy_FireMult(void) { return Cy_FireHot() ? 1.0f + 0.1f * (float)g_cy
 static void *volatile g_cyFHit[32]; static volatile LONG g_cyFHitW = 0, g_cyFHitR = 0;     /* (whoever you hit - for Baptism by Fire) */
 static void *volatile g_cyPKill[16]; static volatile LONG g_cyPKillW = 0, g_cyPKillR = 0;  /* (whoever you killed - Joshua Graham?) */
 static bool g_cyHeart2 = false;   /* (Hunter's companion perk, Second Heart, held) */
+static bool g_cyFixStats = false;   /* (after a load: stat changes chrome should have made but didn't - added now) */
 static int g_cyGen = 0;   /* (bumped each time a game is loaded or left: per-game state starts over) */
 static bool g_cyHunterDisc = false, g_cyDocHunter = false;   /* (half price on Hunter's chrome; the ripperdoc open is Hunter's) */
 #define Cy_Price(c) (g_cyHunterDisc && g_cyDocHunter ? (c)->price / 2 : (c)->price)
@@ -1539,6 +1540,18 @@ static void Cy_Tick(void)
     double now = QpcMs();
     g_cyPlayerLvl = g_cyPlvShown;
     Ce_Tick(now);
+    if (g_cyFixStats && g_inGameplay) {   /* (before 2.18.16 no chrome ever changed a stat - its script never answered; put them in now) */
+        g_cyFixStats = false; int added = 0;
+        for (int i = 0; i < g_cyN; i++) {
+            CyInst *in = &g_cyInst[i]; const CyImpl *c = Cy_Find(in->id); if (!c) continue;
+            for (int k = 0; k < CY_MAXMOD && c->mod[k].av; k++) {
+                bool have = false; for (int m = 0; m < in->n; m++) if (!strcmp(in->m[m].av, c->mod[k].av)) have = true;
+                if (have || in->n >= CY_MAXMOD) continue;
+                if (Cy_ModAV(c->mod[k].av, c->mod[k].amt)) { snprintf(in->m[in->n].av, sizeof in->m[0].av, "%s", c->mod[k].av); in->m[in->n].amt = c->mod[k].amt; in->n++; added++; }
+            }
+        }
+        if (added) Log("Cyberware: %d stat change%s your chrome should have made are in now", added, added == 1 ? "" : "s");
+    }
     Cy_HunterMateTick(now);
     Cy_JudasTick(now);
     Cy_SecondHeartTick(now);
@@ -1667,6 +1680,7 @@ static void Cy_LoadCb(void *r)
         }
     }
     Log("Cyberware: loaded %d implants with the game", g_cyN);
+    g_cyFixStats = g_cyN > 0;
 }
 static void Cy_NewGameCb(void *r) { (void)r; Cy_Reset("new game"); Log("Cyberware: new game - no implants"); }
 static void Cyber_Init(NVSEInterface *nvse, PluginHandle h)
