@@ -672,7 +672,7 @@ g_uteam = glob_rec('FNVVRMCUlyssesTeam')
 T_UFOUND, T_UVOICE, T_UPLEAD = new(), new(), new()
 P_UFOUND = ("Found Ulysses and he's a Courier like me, knew him from before I got shot and forgot everything but getting shot.. "
             "Anyway he's here if you want to talk to him yourself.")
-P_UVOICE = ("(Ulysses) Stopped moving chrome after the battle of Hoover Dam, profited from both sides and put the Legion ahead of the Bear. "
+U_LINE = ("Stopped moving chrome after the battle of Hoover Dam, profited from both sides and put the Legion ahead of the Bear. "
             "Killing me solves nothing. I've decided to join the Courier and help him end one side of the madness. Seems I'm on your side now. "
             "What do you say Ranger? Kill an ally of the strongest person this side of the dam.")
 P_UPLEAD = ("I know it's not what you want to hear and I get it, but he's survived traveling the Mojave as long as I have. "
@@ -681,8 +681,13 @@ uf = info("So you're the Legion Assassin I've heard so much about. Give me one r
           prompt=P_UFOUND, choices=(T_UVOICE,))
 add_conds(uf, [cond(74, g_uteam.fid, 0, op=0, val=1.0), cond(74, g_rtalk.fid, 0, op=0, val=1.0), UL_ALIVE])
 uf.set('DATA', bytes([0, 0, 0x04, 0]))   # (said once)
-uv = Rec('INFO', new(), subs=[['DATA', bytes([0, 0, 0, 0])], ['QSTI', fid(QST_ID)], ['PNAM', fid(0)], ['CTDA', cond_is_hunter()],
-                              ['TCLT', fid(T_UPLEAD)], ['SCHR', SCHR0], ['NEXT', b''], ['SCHR', SCHR0], ['RNAM', z(P_UVOICE)], ['ANAM', fid(NPC_ID)]])   # (his words are the choice; Hunter waits for yours)
+# (2.18.36) Ulysses says his piece himself (he's the speaker of this answer) - as a 338-letter choice it crashed the game: a choice's
+# text has a length limit; spoken lines are split in pieces
+P_UVOICE = "(Ulysses) [Let him answer]"
+uv = Rec('INFO', new(), subs=[['DATA', bytes([0, 0, 0, 0])], ['QSTI', fid(QST_ID)], ['PNAM', fid(0)]])
+for n_, line_ in enumerate(split(U_LINE), 1):
+    uv.subs += [['TRDT', struct.pack('<IiI B3s I B3s', 0, 50, 0, n_, b'\0\0\0', 0, 1, b'\0\0\0')], ['NAM1', z(line_)], ['NAM2', b'\0'], ['NAM3', b'\0']]
+uv.subs += [['CTDA', cond_is_hunter()], ['TCLT', fid(T_UPLEAD)], ['SCHR', SCHR0], ['NEXT', b''], ['SCHR', SCHR0], ['RNAM', z(P_UVOICE)], ['ANAM', fid(ULYSSES)]]
 up = info("Hate to admit he's right. My brothers would be rolling in their graves if they knew I let a Legion Assassin go on his merry way. "
           "The NCR needs all the help it can get at the dam, even if it's you giving a hand. So be it. Might change my mind and shoot you anyway.",
           prompt=P_UPLEAD, choices=tuple(TOPICS))
