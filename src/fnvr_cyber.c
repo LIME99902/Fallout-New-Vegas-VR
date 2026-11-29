@@ -1756,12 +1756,17 @@ static void Cy_LoadCb(void *r)
 typedef struct { uint8_t grp, cls; float col[4], metal, rough, em[3]; int nv, ni; float *pos, *nrm; uint16_t *idx; } MbMesh;
 typedef struct { char name[17]; int nFr; float *fr; int nm; MbMesh *m; } MbSet;
 static MbSet g_mbSet[8]; static int g_mblN = 0; static bool g_mbTried = false;
-static int g_mbColor = 0; static bool g_mbMatte = false;   /* INI [Cyberware] iBladeColor, bBladeMatte */
+static bool g_mbMatte = false;   /* INI [Cyberware] bBladeMatte */
+static float g_mbHue = 220.0f, g_mbSat = 0.09f, g_mbVal = 0.68f;   /* the blade colour: colour wheel (hue, saturation) + lighter/darker - INI fBladeHue, fBladeSat, fBladeVal */
+static bool g_cyLook = false;    /* the cyberware screen's blade-look picker is open */
+static void MB_Hsv(float h, float s, float v, float *rgb)
+{
+    h = fmodf(h, 360.0f); if (h < 0) h += 360.0f; float c = v * s, x = c * (1.0f - fabsf(fmodf(h / 60.0f, 2.0f) - 1.0f)), m = v - c, r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; } else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+    rgb[0] = r + m; rgb[1] = g + m; rgb[2] = b + m;
+}
+static COLORREF MB_Ref(float h, float s, float v) { float c[3]; MB_Hsv(h, s, v, c); return RGB((int)(c[0] * 255.0f + 0.5f), (int)(c[1] * 255.0f + 0.5f), (int)(c[2] * 255.0f + 0.5f)); }
 static float g_mbFwdM = 0.0f, g_mbUpM = 0.0f, g_mbSideM = 0.0f;   /* INI [Cyberware] fBladeForward / fBladeUp / fBladeSide (metres) */
-#define MB_NCOL 8
-static const char *g_mbColName[MB_NCOL] = { "CHROME", "BLACK", "RED", "GOLD", "TEAL", "PURPLE", "WHITE", "GUNMETAL" };
-static const float g_mbColRgb[MB_NCOL][3] = { { 0.62f, 0.64f, 0.68f }, { 0.04f, 0.04f, 0.05f }, { 0.55f, 0.03f, 0.06f }, { 0.78f, 0.56f, 0.16f },
-                                              { 0.0f, 0.55f, 0.50f }, { 0.36f, 0.10f, 0.56f }, { 0.88f, 0.88f, 0.88f }, { 0.22f, 0.24f, 0.27f } };
 static float g_mbT[2] = { 0, 0 };            /* how far each hand's blade is out (0 in, 1 out) */
 static int   g_mbSetH[2] = { -1, -1 };       /* which model each hand shows */
 static bool  g_mbDraw[2];                    /* drawn this frame */
@@ -1972,9 +1977,8 @@ static void MB_Pass(IDirect3DDevice9 *dev)
             }
             /* its look: the blade's colour on the steel, the edge bright, the accents (thermal glow) as modelled */
             float col[3] = { 0.6f, 0.62f, 0.66f }, em[3] = { 0, 0, 0 }, spec = g_mbMatte ? 0.0f : 0.9f, pw = g_mbMatte ? 4.0f : 48.0f;
-            int cc = g_mbColor >= 0 && g_mbColor < MB_NCOL ? g_mbColor : 0;
             switch (M->cls) {
-            case 0: memcpy(col, g_mbColRgb[cc], 12); break;
+            case 0: MB_Hsv(g_mbHue, g_mbSat, g_mbVal, col); break;
             case 1: col[0] = col[1] = 0.07f; col[2] = 0.08f; spec *= 0.5f; break;
             case 2: if (M->em[0] + M->em[1] + M->em[2] > 0.01f) { memcpy(col, M->col, 12); for (int i = 0; i < 3; i++) em[i] = fminf(M->col[i] * 0.85f, 1.0f); }
                     else { col[0] = 0.86f; col[1] = 0.88f; col[2] = 0.92f; spec = g_mbMatte ? 0.15f : 1.0f; pw = g_mbMatte ? 6.0f : 80.0f; } break;
@@ -2004,12 +2008,14 @@ static void MB_Pass(IDirect3DDevice9 *dev)
     else IDirect3DDevice9_SetFVF(dev, fvfSave);
     IDirect3DDevice9_SetStreamSource(dev, 0, vbSave, vbOff, vbStride); if (vbSave) IDirect3DVertexBuffer9_Release(vbSave);
     IDirect3DDevice9_SetIndices(dev, ibSave); if (ibSave) IDirect3DIndexBuffer9_Release(ibSave);
-    static int dl = 0; if (dl++ < 3) Log("Mantis blades: drawn (%d pieces, %s %s)", drawn, g_mbColName[g_mbColor >= 0 && g_mbColor < MB_NCOL ? g_mbColor : 0], g_mbMatte ? "matte" : "shiny");
+    static int dl = 0; if (dl++ < 3) Log("Mantis blades: drawn (%d pieces, colour hue %.0f sat %.2f light %.2f, %s)", drawn, g_mbHue, g_mbSat, g_mbVal, g_mbMatte ? "matte" : "shiny");
 }
 static void MB_SaveIni(void)
 {
-    char b[8]; snprintf(b, sizeof b, "%d", g_mbColor);
-    WritePrivateProfileStringA("Cyberware", "iBladeColor", b, g_iniPath);
+    char b[32];
+    snprintf(b, sizeof b, "%.1f", g_mbHue); WritePrivateProfileStringA("Cyberware", "fBladeHue", b, g_iniPath);
+    snprintf(b, sizeof b, "%.3f", g_mbSat); WritePrivateProfileStringA("Cyberware", "fBladeSat", b, g_iniPath);
+    snprintf(b, sizeof b, "%.3f", g_mbVal); WritePrivateProfileStringA("Cyberware", "fBladeVal", b, g_iniPath);
     WritePrivateProfileStringA("Cyberware", "bBladeMatte", g_mbMatte ? "1" : "0", g_iniPath);
 }
 
@@ -2021,7 +2027,9 @@ static void Cyber_Init(NVSEInterface *nvse, PluginHandle h)
     g_cyOnIni = GetPrivateProfileIntA("Cyberware", "bEnabled", 1, g_iniPath) != 0; g_cyOn = false;   /* (on once the add-on is found loaded) */
     g_cyAnywhere = GetPrivateProfileIntA("Cyberware", "bRipperdocAnywhere", 0, g_iniPath) != 0;
     g_cyEnemies = GetPrivateProfileIntA("Cyberware", "bChromedEnemies", 1, g_iniPath) != 0;
-    g_mbColor = GetPrivateProfileIntA("Cyberware", "iBladeColor", 0, g_iniPath); if (g_mbColor < 0 || g_mbColor >= MB_NCOL) g_mbColor = 0;
+    { char b[32]; GetPrivateProfileStringA("Cyberware", "fBladeHue", "220", b, sizeof b, g_iniPath); g_mbHue = fmodf((float)atof(b), 360.0f); if (g_mbHue < 0) g_mbHue += 360.0f;
+      GetPrivateProfileStringA("Cyberware", "fBladeSat", "0.09", b, sizeof b, g_iniPath); g_mbSat = fminf(fmaxf((float)atof(b), 0.0f), 1.0f);
+      GetPrivateProfileStringA("Cyberware", "fBladeVal", "0.68", b, sizeof b, g_iniPath); g_mbVal = fminf(fmaxf((float)atof(b), 0.0f), 1.0f); }
     g_mbMatte = GetPrivateProfileIntA("Cyberware", "bBladeMatte", 0, g_iniPath) != 0;
     { char b[32]; GetPrivateProfileStringA("Cyberware", "fBladeForward", "0", b, sizeof b, g_iniPath); g_mbFwdM = (float)atof(b);
       GetPrivateProfileStringA("Cyberware", "fBladeUp", "0", b, sizeof b, g_iniPath); g_mbUpM = (float)atof(b);
@@ -2084,6 +2092,49 @@ static void Cy_Btn(int x0, int y0, int x1, int y1, const char *s, bool sel, bool
     if (sel) Set_Fill(x0, y0, x1, y1, enabled ? c : CY_DIM);
     else { Set_Fill(x0, y0, x1, y0 + 3, enabled ? c : CY_DIM); Set_Fill(x0, y1 - 3, x1, y1, enabled ? c : CY_DIM); Set_Fill(x0, y0, x0 + 3, y1, enabled ? c : CY_DIM); Set_Fill(x1 - 3, y0, x1, y1, enabled ? c : CY_DIM); }
     Set_Text(g_setFontSmall, sel ? CY_BG : enabled ? c : CY_DIM, x0, y0, x1, y1, s, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+}
+/* the blade-look picker (over the details panel): colour wheel, lighter/darker slider, shiny/matte */
+#define LK_CX (CY_RX0 + 190)
+#define LK_CY (CY_DY0 + 290)
+#define LK_R 160
+#define LK_X0 (CY_RX0 + 380)
+#define LK_X1 (CY_RX1 - 24)
+#define LK_SY0 (CY_DY0 + 290)
+#define LK_SY1 (CY_DY0 + 350)
+#define LK_FY0 (CY_DY0 + 420)
+#define LK_FY1 (CY_DY0 + 480)
+static void Cy_DrawLook(void)
+{
+    char t[64]; int mid = (CY_RX0 + CY_RX1) / 2;
+    Set_Fill(CY_RX0, CY_DY0, CY_RX1, CY_BTNY1 + 20, CY_PANEL);
+    Set_Fill(CY_RX0, CY_DY0, CY_RX1, CY_DY0 + 4, CY_TEAL);
+    Set_Text(g_setFont, CY_TEAL, CY_RX0 + 22, CY_DY0 + 16, CY_RX1 - 20, CY_DY0 + 66, "BLADE LOOK", DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    Set_Text(g_setFontSmall, CY_DIM, CY_RX0 + 22, CY_DY0 + 66, CY_RX1 - 20, CY_DY0 + 100, "point + hold the trigger on the wheel or the slider", DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    /* the wheel: round the edge is the colour, toward the middle it fades to grey */
+    for (int y = -LK_R; y < LK_R; y += 8) for (int x = -LK_R; x < LK_R; x += 8) {
+        float fx = x + 4.0f, fy = y + 4.0f, d = sqrtf(fx * fx + fy * fy); if (d > LK_R) continue;
+        float hue = atan2f(-fy, fx) * 57.29578f; Set_Fill(LK_CX + x, LK_CY + y, LK_CX + x + 8, LK_CY + y + 8, MB_Ref(hue, d / LK_R, g_mbVal > 0.25f ? g_mbVal : 0.25f));
+    }
+    {   float a = g_mbHue / 57.29578f; int mx = LK_CX + (int)(cosf(a) * g_mbSat * LK_R), my = LK_CY - (int)(sinf(a) * g_mbSat * LK_R);
+        Set_Fill(mx - 11, my - 11, mx + 11, my + 11, RGB(255, 255, 255)); Set_Fill(mx - 7, my - 7, mx + 7, my + 7, MB_Ref(g_mbHue, g_mbSat, g_mbVal)); }
+    /* preview */
+    Set_Text(g_setFontSmall, CY_TXT, LK_X0, CY_DY0 + 120, LK_X1, CY_DY0 + 150, "BLADE", DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    Set_Fill(LK_X0, CY_DY0 + 156, LK_X1, CY_DY0 + 230, MB_Ref(g_mbHue, g_mbSat, g_mbVal));
+    if (!g_mbMatte) Set_Fill(LK_X0 + 20, CY_DY0 + 168, LK_X1 - 60, CY_DY0 + 178, RGB(235, 240, 245));   /* (a glint when shiny) */
+    /* lighter / darker */
+    Set_Text(g_setFontSmall, CY_TXT, LK_X0, LK_SY0 - 40, LK_X1, LK_SY0 - 6, "DARK", DT_LEFT | DT_SINGLELINE | DT_VCENTER);
+    Set_Text(g_setFontSmall, CY_TXT, LK_X0, LK_SY0 - 40, LK_X1, LK_SY0 - 6, "LIGHT", DT_RIGHT | DT_SINGLELINE | DT_VCENTER);
+    for (int x = LK_X0; x < LK_X1; x += 6) Set_Fill(x, LK_SY0, x + 6 < LK_X1 ? x + 6 : LK_X1, LK_SY1, MB_Ref(g_mbHue, g_mbSat, (float)(x - LK_X0) / (float)(LK_X1 - LK_X0)));
+    {   int sx = LK_X0 + (int)(g_mbVal * (LK_X1 - LK_X0)); bool hv = g_cyHoverKind == 7;
+        Set_Fill(sx - 6, LK_SY0 - 8, sx + 6, LK_SY1 + 8, hv ? CY_TEAL : RGB(255, 255, 255)); }
+    /* finish */
+    int fm = (LK_X0 + LK_X1) / 2;
+    Cy_Btn(LK_X0, LK_FY0, fm - 6, LK_FY1, "SHINY", !g_mbMatte || (g_cyHoverKind == 8 && g_cyHoverIdx == 0), true, CY_TEAL);
+    Cy_Btn(fm + 6, LK_FY0, LK_X1, LK_FY1, "MATTE", g_mbMatte || (g_cyHoverKind == 8 && g_cyHoverIdx == 1), true, CY_TEAL);
+    snprintf(t, sizeof t, "%d%% LIGHT", (int)(g_mbVal * 100.0f + 0.5f));
+    Set_Text(g_setFontSmall, CY_DIM, LK_X0, LK_SY1 + 10, LK_X1, LK_SY1 + 44, t, DT_CENTER | DT_SINGLELINE | DT_VCENTER);
+    Cy_Btn(CY_RX0 + 22, CY_BTNY0, CY_RX1 - 22, CY_BTNY1, "DONE", g_cyHoverKind == 3, true, CY_TEAL);
+    (void)mid;
 }
 static void Cy_Draw(void)
 {
@@ -2163,8 +2214,8 @@ static void Cy_Draw(void)
         }
         int mid = (CY_RX0 + CY_RX1) / 2;
         if (Cy_IsBladeId(c->id)) {   /* (2.18.19) the blades' look - for every blade you have, any time */
-            snprintf(t, sizeof t, "BLADE COLOUR:  %s", g_mbColName[g_mbColor >= 0 && g_mbColor < MB_NCOL ? g_mbColor : 0]);
-            Cy_Btn(CY_RX0 + 22, CY_BLY0, mid - 10, CY_BLY1, t, g_cyHoverKind == 5 && g_cyHoverIdx == 0, true, CY_TEAL);
+            Cy_Btn(CY_RX0 + 22, CY_BLY0, mid - 10, CY_BLY1, "BLADE COLOUR...", g_cyHoverKind == 5 && g_cyHoverIdx == 0, true, CY_TEAL);
+            Set_Fill(mid - 52, CY_BLY0 + 14, mid - 22, CY_BLY1 - 14, MB_Ref(g_mbHue, g_mbSat, g_mbVal));
             snprintf(t, sizeof t, "FINISH:  %s", g_mbMatte ? "MATTE" : "SHINY");
             Cy_Btn(mid + 10, CY_BLY0, CY_RX1 - 22, CY_BLY1, t, g_cyHoverKind == 5 && g_cyHoverIdx == 1, true, CY_TEAL);
         }
@@ -2172,6 +2223,7 @@ static void Cy_Draw(void)
         Cy_Btn(CY_RX0 + 22, CY_BTNY0, mid - 10, CY_BTNY1, t, (g_cyCol == 2 && g_cyBtn == 0) || (g_cyHoverKind == 3 && g_cyHoverIdx == 0), doc && !inst, CY_TEAL);
         { int ii = Cy_InstIdx(c->id); snprintf(t, sizeof t, "REMOVE  +%d C", ii >= 0 ? Cy_Paid(&g_cyInst[ii], c) : Cy_Price(c)); }
         Cy_Btn(mid + 10, CY_BTNY0, CY_RX1 - 22, CY_BTNY1, t, (g_cyCol == 2 && g_cyBtn == 1) || (g_cyHoverKind == 3 && g_cyHoverIdx == 1), doc && inst, CY_RED);
+        if (g_cyLook && Cy_IsBladeId(c->id)) Cy_DrawLook();
     }
     /* message line + help */
     if (QpcMs() < g_cyMsgUntil) Set_Text(g_setFont, CY_RED, 30, 900, CY_LX1 + 4, 1180, g_cyMsg, DT_LEFT | DT_WORDBREAK);
@@ -2237,18 +2289,38 @@ static void Cy_Update(const VRControllerState_t *mv, const VRControllerState_t *
         if (px >= CY_LX0 && px <= CY_LX1 && py >= CY_Y0 && py < CY_Y0 + CY_NSLOT * CY_SLH) { hk = 1; hi = (int)((py - CY_Y0) / CY_SLH); }
         else if (px >= CY_RX0 && px <= CY_RX1 && py >= CY_Y0 && py < CY_Y0 + (ni - g_cyTop < CY_ROWS ? ni - g_cyTop : CY_ROWS) * CY_ITH) { hk = 2; hi = g_cyTop + (int)((py - CY_Y0) / CY_ITH); }
         else if (ni > CY_ROWS && px >= CY_RX0 && px <= CY_RX1 && py >= CY_MOREY0 && py < CY_MOREY1) { hk = 4; hi = px < (CY_RX0 + CY_RX1) / 2 ? 0 : 1; }
+        else if (g_cyLook) {   /* (the picker) */
+            float dx = px - LK_CX, dy = py - LK_CY;
+            if (dx * dx + dy * dy <= (LK_R + 14.0f) * (LK_R + 14.0f)) { hk = 6; hi = 0; }
+            else if (px >= LK_X0 - 10 && px <= LK_X1 + 10 && py >= LK_SY0 - 14 && py <= LK_SY1 + 14) { hk = 7; hi = 0; }
+            else if (px >= LK_X0 && px <= LK_X1 && py >= LK_FY0 && py <= LK_FY1) { hk = 8; hi = px < (LK_X0 + LK_X1) / 2 ? 0 : 1; }
+            else if (py >= CY_BTNY0 && py <= CY_BTNY1 && px >= CY_RX0 && px <= CY_RX1) { hk = 3; hi = 0; }
+        }
         else if (ni && Cy_IsBladeId(it[g_cyItem < ni ? g_cyItem : 0]->id) && py >= CY_BLY0 && py <= CY_BLY1 && px >= CY_RX0 && px <= CY_RX1) { hk = 5; hi = px < (CY_RX0 + CY_RX1) / 2 ? 0 : 1; }
         else if (py >= CY_BTNY0 && py <= CY_BTNY1 && px >= CY_RX0 && px <= CY_RX1) { hk = 3; hi = px < (CY_RX0 + CY_RX1) / 2 ? 0 : 1; }
+    }
+    if (g_cyLook && !(ni && Cy_IsBladeId(it[g_cyItem < ni ? g_cyItem : 0]->id))) g_cyLook = false;
+    {   /* dragging on the wheel or the slider while the trigger is held */
+        static bool drag = false; bool held = okAm && am->rAxis[1].x > 0.55f;
+        if (g_cyLook && held && (hk == 6 || hk == 7)) {
+            if (hk == 6) { float dx = px - LK_CX, dy = LK_CY - py, d = sqrtf(dx * dx + dy * dy) / LK_R;
+                g_mbSat = d > 1.0f ? 1.0f : d; g_mbHue = atan2f(dy, dx) * 57.29578f; if (g_mbHue < 0) g_mbHue += 360.0f; }
+            else { float v = (px - LK_X0) / (float)(LK_X1 - LK_X0); g_mbVal = v < 0 ? 0 : v > 1 ? 1 : v; }
+            static double bz = 0; if (QpcMs() > bz) { bz = QpcMs() + 80.0; Set_Buzz(120); }
+            g_setDirty = true; drag = true;
+        } else if (drag && !held) { drag = false; MB_SaveIni(); Log("Mantis blades: colour set - hue %.0f, saturation %.2f, light %.2f", g_mbHue, g_mbSat, g_mbVal); }
     }
     if (hk != g_cyHoverKind || hi != g_cyHoverIdx) { g_cyHoverKind = hk; g_cyHoverIdx = hi; g_setDirty = true; if (hk) Set_Buzz(250); }
     if (trigEdge && hk) {
         if (hk == 1) { g_cySlot = hi; g_cyItem = 0; g_cyTop = 0; g_cyCol = 0; Set_Buzz(700); }
         else if (hk == 2) { g_cyItem = hi; g_cyCol = 1; Set_Buzz(700); }
+        else if (hk == 3 && g_cyLook) { g_cyLook = false; Set_Buzz(600); }
+        else if (hk == 6 || hk == 7) { }   /* (handled by the drag above) */
+        else if (hk == 8) { g_mbMatte = hi == 1; MB_SaveIni(); Set_Buzz(600); Log("Mantis blades: finish set to %s", g_mbMatte ? "matte" : "shiny"); }
         else if (hk == 3) { g_cyCol = 2; g_cyBtn = hi; Cy_Press(hi); }
         else if (hk == 5) {   /* blade colour (next one) / finish (shiny <-> matte), kept in FNVR.ini */
-            if (hi == 0) g_mbColor = (g_mbColor + 1) % MB_NCOL; else g_mbMatte = !g_mbMatte;
-            MB_SaveIni(); Set_Buzz(600);
-            Log("Mantis blades: look set to %s, %s", g_mbColName[g_mbColor], g_mbMatte ? "matte" : "shiny");
+            if (hi == 0) g_cyLook = true; else { g_mbMatte = !g_mbMatte; MB_SaveIni(); Log("Mantis blades: finish set to %s", g_mbMatte ? "matte" : "shiny"); }
+            Set_Buzz(600);
         }
         else if (hk == 4) {   /* a page back or on */
             int to = hi ? g_cyTop + CY_ROWS : g_cyTop - CY_ROWS; if (to > ni - CY_ROWS) to = ni - CY_ROWS; if (to < 0) to = 0;
@@ -2284,6 +2356,7 @@ static void Cy_Update(const VRControllerState_t *mv, const VRControllerState_t *
             g_setDirty = true; Set_Buzz(300);
         }
     }
+    if (bEdge && g_cyLook) { g_cyLook = false; g_setDirty = true; Set_Buzz(600); bEdge = false; }
     if (bEdge) {
         if (g_cyFromDoc) Settings_Close();
         else { g_setPage = SP_MAIN; g_setSel = g_setPageSel[SP_MAIN]; g_setScroll = 0; g_setDirty = true; Set_Buzz(900); }

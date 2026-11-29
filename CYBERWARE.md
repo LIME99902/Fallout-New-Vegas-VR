@@ -62,5 +62,5 @@ Finishing **Ripper on the Hill** gives **+30 NCR fame**. Once you've left the Fo
 ## Mantis blades you can see (2.18.19)
 - The arm blades (Kinetic, Thermal, Shock, Toxin; Quickie shows as Kinetic) are drawn on your forearms from the Blender models in `Data\NVSE\Plugins\FNVR\ArmBlades.bin`.
 - Raise your fists and they slide out (about half a second). Holster, draw a weapon or grab something with that hand and they slide back in.
-- Cyberware screen: pick any arm blade to get two buttons, **BLADE COLOUR** (chrome, black, red, gold, teal, purple, white, gunmetal) and **FINISH** (shiny or matte). They're saved in FNVR.ini (`[Cyberware] iBladeColor`, `bBladeMatte`).
+- Cyberware screen: pick any arm blade, then **BLADE COLOUR...** opens the blade look picker: a colour wheel (point and hold the trigger), a dark-to-light slider, and SHINY / MATTE. **DONE** or B closes it. Saved in FNVR.ini (`[Cyberware] fBladeHue`, `fBladeSat`, `fBladeVal`, `bBladeMatte`).
 - Fine-tune placement in FNVR.ini `[Cyberware]`: `fBladeForward`, `fBladeUp`, `fBladeSide` (metres).
