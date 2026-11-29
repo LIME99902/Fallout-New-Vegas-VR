@@ -938,6 +938,7 @@ static void Cy_JackRogue(const float *o, const float *f)
     char m[96]; snprintf(m, sizeof m, "Jack's Favorite: ROGUE AI uploaded - %s", Cy_RefName(best)); UIMessage(m); Cy_Buzz(3999);
     Log("Jack's Favorite: Rogue AI on %s (%08X)", Cy_RefName(best), *(uint32_t *)(best + 0x0C));
 }
+static struct { char *ref; uint32_t id; double until; } g_cyRkt[16];
 static void Cy_LaunchTick(void)
 {
     static const char *const kn[6] = { "Frag", "Thermal", "Electric", "Toxic", "Shrapnel", "Jack" };
@@ -1012,7 +1013,9 @@ static void Cy_LaunchTick(void)
                 char *player = (char *)GetPlayer(); void *cell = *(void **)(player + 0x40);
                 float hh = atan2f(d[0], d[1]), pp = -asinf(fminf(fmaxf(d[2], -1.0f), 1.0f));
                 void *r = o_ProjSpawn(proj[5], player, NULL, laserW, pos[0], pos[1], pos[2], hh, pp, NULL, NULL, 0, 0, 0.0f, 0.0f, (uint32_t)(uintptr_t)cell);
-                if (r) { int fo[4]; int nfo = BT_DirOffsets((char *)r, hh, pp, fo); BT_Add((char *)r, hh, pp, fo, nfo); }
+                if (r) { int fo[4]; int nfo = BT_DirOffsets((char *)r, hh, pp, fo); BT_Add((char *)r, hh, pp, fo, nfo);
+            *(float *)((char *)r + 0x3C) = 0.25f;   /* (a quarter of the missile's size - 2.18.17) */
+            for (int q = 0; q < 16; q++) if (!g_cyRkt[q].ref || now > g_cyRkt[q].until) { g_cyRkt[q].ref = (char *)r; g_cyRkt[q].id = *(uint32_t *)((char *)r + 0x0C); g_cyRkt[q].until = now + 12000.0; break; } }
                 if (rand() % 10000 < 5) Cy_JackRogue(pos, d);   /* (0.05%: Rogue AI) */
             }
             if (shots && g_vrSystem && g_handIdx[h] < FNVR_MAXDEV) g_vrSystem->TriggerHapticPulse(g_handIdx[h], 0, 900);
@@ -1046,6 +1049,17 @@ static void Cy_LaunchTick(void)
         if (g_vrSystem && g_handIdx[h] < FNVR_MAXDEV) g_vrSystem->TriggerHapticPulse(g_handIdx[h], 0, 3999);
         Log("Cyberware: %s arm launcher - %s rocket (%.0f damage), %d left%s", h ? "right" : "left", kn[k], dmg, g_cyLn[h].rounds,
             g_cyLn[h].rounds <= 0 ? " - refilling" : "");
+    }
+}
+/* the arm launcher's rockets drawn at a quarter size: their model can come a frame or two after they're made, so it's kept small */
+static void Cy_RocketScaleTick(double now)
+{
+    for (int q = 0; q < 16; q++) {
+        char *r = g_cyRkt[q].ref; if (!r) continue;
+        if (now > g_cyRkt[q].until || LookupForm(g_cyRkt[q].id) != (void *)r) { g_cyRkt[q].ref = NULL; continue; }
+        *(float *)(r + 0x3C) = 0.25f;
+        char *rs = *(char **)(r + 0x64); char *root = rs && !IsBadReadPtr(rs, 0x18) ? *(char **)(rs + 0x14) : NULL;
+        if (root && MR_Ok(root)) *(float *)(root + NIAV_LOCAL_SCALE) = 0.25f;
     }
 }
 /* Dash Actuators: right grip held + jump - a burst the way the left stick points (20 AP): on the ground or once in each jump,
@@ -1617,6 +1631,7 @@ static void Cy_Tick(void)
     g_cyJumpEdge = false;
     Cy_DashTick();
     Cy_LungeTick(QpcMs());
+    Cy_RocketScaleTick(QpcMs());
     static double nextHeart = 0;
     if (now > nextHeart && Cy_Has(CYS_HEART)) {
         nextHeart = now + 200.0;
