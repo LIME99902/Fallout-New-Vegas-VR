@@ -88,7 +88,7 @@ static bool Ce_ModAV(char *ref, const char *av, int amt)
     if (k == n) {
         if (n >= 40) return false;
         snprintf(cache[n].av, sizeof cache[n].av, "%s", av);
-        char src[160]; snprintf(src, sizeof src, "ref rW\nint iV\nBegin Function { rW, iV }\nrW.ModAV %s iV\nEnd\n", av);
+        char src[160]; snprintf(src, sizeof src, "ref rFnvrWho\nint iV\nBegin Function { rFnvrWho, iV }\nrFnvrWho.ModAV %s iV\nEnd\n", av);
         cache[n].scr = Cy_Compile(src); cache[n].bad = !cache[n].scr; n++;
     }
     return !cache[k].bad && Ce_Call(cache[k].scr, ref, 2, amt, NULL);
@@ -97,12 +97,12 @@ static double Ce_Num(int which, char *ref)   /* 0 health fraction, 1 level, 2 de
 {
     static void *s[6];
     static const char *const src[6] = {
-        "ref rW\nfloat fV\nBegin Function { rW }\nset fV to rW.GetHealthPercentage\nSetFunctionValue fV\nEnd\n",
-        "ref rW\nint iV\nBegin Function { rW }\nset iV to rW.GetLevel\nSetFunctionValue iV\nEnd\n",
-        "ref rW\nint iV\nBegin Function { rW }\nset iV to rW.GetDead\nSetFunctionValue iV\nEnd\n",
-        "ref rW\nint iV\nBegin Function { rW }\nset iV to rW.GetAV Aggression\nSetFunctionValue iV\nEnd\n",
-        "ref rW\nint iV\nBegin Function { rW }\nset iV to rW.IsInCombat\nSetFunctionValue iV\nEnd\n",
-        "ref rW\nint iV\nBegin Function { rW }\nset iV to rW.GetPlayerTeammate\nSetFunctionValue iV\nEnd\n" };
+        "ref rFnvrWho\nfloat fV\nBegin Function { rFnvrWho }\nset fV to rFnvrWho.GetHealthPercentage\nSetFunctionValue fV\nEnd\n",
+        "ref rFnvrWho\nint iV\nBegin Function { rFnvrWho }\nset iV to rFnvrWho.GetLevel\nSetFunctionValue iV\nEnd\n",
+        "ref rFnvrWho\nint iV\nBegin Function { rFnvrWho }\nset iV to rFnvrWho.GetDead\nSetFunctionValue iV\nEnd\n",
+        "ref rFnvrWho\nint iV\nBegin Function { rFnvrWho }\nset iV to rFnvrWho.GetAV Aggression\nSetFunctionValue iV\nEnd\n",
+        "ref rFnvrWho\nint iV\nBegin Function { rFnvrWho }\nset iV to rFnvrWho.IsInCombat\nSetFunctionValue iV\nEnd\n",
+        "ref rFnvrWho\nint iV\nBegin Function { rFnvrWho }\nset iV to rFnvrWho.GetPlayerTeammate\nSetFunctionValue iV\nEnd\n" };
     if (!s[which]) s[which] = Cy_Compile(src[which]);
     double v = -1; if (!Ce_Call(s[which], ref, 1, 0, &v)) return -1;
     if (which == 0 && v > 1.5) v /= 100.0;
@@ -111,18 +111,18 @@ static double Ce_Num(int which, char *ref)   /* 0 health fraction, 1 level, 2 de
 static void Ce_Heal(char *ref, int pct)
 {
     static void *s = NULL;
-    if (!s) s = Cy_Compile("ref rW\nint iP\nfloat fC\nfloat fP\nfloat fM\nBegin Function { rW, iP }\nset fC to rW.GetAV Health\nset fP to rW.GetHealthPercentage\nif fP > 1.5\nset fP to fP / 100\nendif\nif fP > 0.01\nset fM to fC / fP * iP / 100\nrW.RestoreAV Health fM\nendif\nEnd\n");
+    if (!s) s = Cy_Compile("ref rFnvrWho\nint iP\nfloat fC\nfloat fP\nfloat fM\nBegin Function { rFnvrWho, iP }\nset fC to rFnvrWho.GetAV Health\nset fP to rFnvrWho.GetHealthPercentage\nif fP > 1.5\nset fP to fP / 100\nendif\nif fP > 0.01\nset fM to fC / fP * iP / 100\nrFnvrWho.RestoreAV Health fM\nendif\nEnd\n");
     Ce_Call(s, ref, 2, pct, NULL);
 }
 static void Ce_SetAggr(char *ref, int v)
 {
-    static void *s = NULL; if (!s) s = Cy_Compile("ref rW\nint iV\nBegin Function { rW, iV }\nrW.SetAV Aggression iV\nEnd\n");
+    static void *s = NULL; if (!s) s = Cy_Compile("ref rFnvrWho\nint iV\nBegin Function { rFnvrWho, iV }\nrFnvrWho.SetAV Aggression iV\nEnd\n");
     Ce_Call(s, ref, 2, v, NULL);
 }
 static void Ce_AttackNearest(char *ref)   /* (a cyberpsycho goes for whoever is closest) */
 {
     static void *s = NULL;
-    if (!s) s = Cy_Compile("ref rW\nref rT\nref rBest\nfloat fD\nfloat fBest\nBegin Function { rW }\nset fBest to 3000\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != rW\nif rT.GetDead == 0\nset fD to rW.GetDistance rT\nif fD < fBest\nset fBest to fD\nset rBest to rT\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nif rBest\nrW.StartCombat rBest\nendif\nEnd\n");
+    if (!s) s = Cy_Compile("ref rFnvrWho\nref rT\nref rBest\nfloat fD\nfloat fBest\nBegin Function { rFnvrWho }\nset fBest to 3000\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != rFnvrWho\nif rT.GetDead == 0\nset fD to rFnvrWho.GetDistance rT\nif fD < fBest\nset fBest to fD\nset rBest to rT\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nif rBest\nrFnvrWho.StartCombat rBest\nendif\nEnd\n");
     Ce_Call(s, ref, 1, 0, NULL);
 }
 static char *Ce_Ref(const CEnemy *e)
@@ -173,7 +173,7 @@ static double Ce_AV(char *ref, const char *av)   /* one of a character's skills 
     if (k == n) {
         if (n >= 8) return 0;
         snprintf(cache[n].av, sizeof cache[n].av, "%s", av);
-        char src[160]; snprintf(src, sizeof src, "ref rW\nint iV\nBegin Function { rW }\nset iV to rW.GetAV %s\nSetFunctionValue iV\nEnd\n", av);
+        char src[160]; snprintf(src, sizeof src, "ref rFnvrWho\nint iV\nBegin Function { rFnvrWho }\nset iV to rFnvrWho.GetAV %s\nSetFunctionValue iV\nEnd\n", av);
         cache[n].scr = Cy_Compile(src); n++;
     }
     double v = 0; return Ce_Call(cache[k].scr, ref, 1, 0, &v) ? v : 0;
@@ -211,7 +211,7 @@ static int Ce_MaxLevel(void)
 {
     static int v = 0; static bool tried = false;
     if (!tried && GetPlayer()) { tried = true;
-        void *s = Cy_Compile("ref rW\nint iV\nBegin Function { rW }\nset iV to GetNumericGameSetting \"iMaxCharacterLevel\"\nSetFunctionValue iV\nEnd\n");
+        void *s = Cy_Compile("ref rFnvrWho\nint iV\nBegin Function { rFnvrWho }\nset iV to GetNumericGameSetting \"iMaxCharacterLevel\"\nSetFunctionValue iV\nEnd\n");
         double d = 0; if (s && Ce_Call(s, (char *)GetPlayer(), 1, 0, &d)) v = (int)d;
         Log("Chromed companions: level cap %d%s", v > 0 ? v : 50, v > 0 ? "" : " (assumed)"); }
     return v >= 21 && v <= 255 ? v : 50;
@@ -394,7 +394,7 @@ static bool Ce_DualType(int t) { return t == 1 || t == 3 || t == 4 || t == 6; } 
 static char *Ce_Equipped(char *ref)   /* the weapon in its hands (a form) */
 {
     typedef bool (*CallFn_t)(void *, void *, void *, void *, uint8_t, ...);
-    static void *s = NULL; if (!s) s = Cy_Compile("ref rW\nref rO\nBegin Function { rW }\nset rO to rW.GetEquippedObject 5\nSetFunctionValue rO\nEnd\n");
+    static void *s = NULL; if (!s) s = Cy_Compile("ref rFnvrWho\nref rO\nBegin Function { rFnvrWho }\nset rO to rFnvrWho.GetEquippedObject 5\nSetFunctionValue rO\nEnd\n");
     if (!s || !g_scriptIntf || !g_scriptIntf->CallFunction) return NULL;
     struct { union { double num; void *form; } u; uint8_t type; uint8_t pad[23]; } res; memset(&res, 0, sizeof res);
     if (!((CallFn_t)g_scriptIntf->CallFunction)(s, GetPlayer(), NULL, &res, 1, ref) || res.type != 2) return NULL;
@@ -402,7 +402,7 @@ static char *Ce_Equipped(char *ref)   /* the weapon in its hands (a form) */
 }
 static bool Ce_WeaponOut(char *ref)
 {
-    static void *s = NULL; if (!s) s = Cy_Compile("ref rW\nint iV\nBegin Function { rW }\nset iV to rW.IsWeaponOut\nSetFunctionValue iV\nEnd\n");
+    static void *s = NULL; if (!s) s = Cy_Compile("ref rFnvrWho\nint iV\nBegin Function { rFnvrWho }\nset iV to rFnvrWho.IsWeaponOut\nSetFunctionValue iV\nEnd\n");
     double v = 0; return Ce_Call(s, ref, 1, 0, &v) && v > 0.5;
 }
 static void Ce_DualDetach(CEnemy *e)
@@ -477,7 +477,7 @@ static void Ce_MeleeSecond(char *att, char *vic)   /* (a dual-wielder's melee hi
 {
     typedef bool (*CallFn_t)(void *, void *, void *, void *, uint8_t, ...);
     static void *s = NULL;
-    if (!s) s = Cy_Compile("ref rA\nref rV\nref rW\nfloat fD\nBegin Function { rA, rV }\nset rW to rA.GetEquippedObject 5\nif rW\nset fD to GetAttackDamage rW\nset fD to fD * 0.75\nrV.DamageAV Health fD\nendif\nEnd\n");
+    if (!s) s = Cy_Compile("ref rA\nref rV\nref rFnvrWho\nfloat fD\nBegin Function { rA, rV }\nset rFnvrWho to rA.GetEquippedObject 5\nif rFnvrWho\nset fD to GetAttackDamage rFnvrWho\nset fD to fD * 0.75\nrV.DamageAV Health fD\nendif\nEnd\n");
     if (!s || !g_scriptIntf || !g_scriptIntf->CallFunction) return;
     struct { double num; uint8_t type; uint8_t pad[23]; } res; memset(&res, 0, sizeof res);
     ((CallFn_t)g_scriptIntf->CallFunction)(s, GetPlayer(), NULL, &res, 2, att, vic);

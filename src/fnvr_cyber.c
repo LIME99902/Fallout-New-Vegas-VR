@@ -639,10 +639,10 @@ static void Cy_HackTick(void)
         sBlind = Cy_Compile("ref rT\nBegin Function { rT }\nrT.ModAV Perception -10\nrT.StopCombat\nEnd\n");
         sSeeAgain = Cy_Compile("ref rT\nBegin Function { rT }\nrT.ModAV Perception 10\nEnd\n");
         sStop = Cy_Compile("ref rT\nBegin Function { rT }\nif rT.IsInCombat\nrT.StopCombat\nendif\nEnd\n");
-        sDisarm = Cy_Compile("ref rT\nref rW\nBegin Function { rT }\nset rW to rT.GetEquippedObject 5\nif rW\nrT.UnequipItem rW 0 1\nendif\nEnd\n");
+        sDisarm = Cy_Compile("ref rT\nref rFnvrWho\nBegin Function { rT }\nset rFnvrWho to rT.GetEquippedObject 5\nif rFnvrWho\nrT.UnequipItem rFnvrWho 0 1\nendif\nEnd\n");
         sKill = Cy_Compile("ref rT\nBegin Function { rT }\nrT.Kill player\nEnd\n");
         sKind = Cy_Compile("ref rT\nint iV\nBegin Function { rT }\nset iV to rT.GetCreatureType\nSetFunctionValue iV\nEnd\n");
-        sNearest = Cy_Compile("ref rW\nref rT\nref rBest\nfloat fD\nfloat fBest\nBegin Function { rW }\nset fBest to 3000\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != rW\nif rT != player\nif rT.GetDead == 0\nset fD to rW.GetDistance rT\nif fD < fBest\nset fBest to fD\nset rBest to rT\nendif\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nif rBest\nrW.StartCombat rBest\nendif\nEnd\n");
+        sNearest = Cy_Compile("ref rFnvrWho\nref rT\nref rBest\nfloat fD\nfloat fBest\nBegin Function { rFnvrWho }\nset fBest to 3000\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != rFnvrWho\nif rT != player\nif rT.GetDead == 0\nset fD to rFnvrWho.GetDistance rT\nif fD < fBest\nset fBest to fD\nset rBest to rT\nendif\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nif rBest\nrFnvrWho.StartCombat rBest\nendif\nEnd\n");
         /* (the scan: everyone alive within 45 m glows for a moment - renewed while you hold it) */
         sGlow = Cy_Compile("ref rT\nBegin Function { }\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != player\nif rT.GetDead == 0\nif player.GetDistance rT < 3150\nrT.PlayMagicShaderVisuals LifeDetected 1.5\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nEnd\n");
         sGlowOff = Cy_Compile("ref rT\nBegin Function { }\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != player\nrT.StopMagicShaderVisuals LifeDetected\nendif\nset rT to GetNextRef\nloop\nEnd\n");
@@ -675,10 +675,10 @@ static void Cy_HackTick(void)
             sBlind = Cy_Compile("ref rT\nBegin Function { rT }\nrT.ModAV Perception -10\nrT.StopCombat\nEnd\n");
             sSeeAgain = Cy_Compile("ref rT\nBegin Function { rT }\nrT.ModAV Perception 10\nEnd\n");
             sStop = Cy_Compile("ref rT\nBegin Function { rT }\nif rT.IsInCombat\nrT.StopCombat\nendif\nEnd\n");
-            sDisarm = Cy_Compile("ref rT\nref rW\nBegin Function { rT }\nset rW to rT.GetEquippedObject 5\nif rW\nrT.UnequipItem rW 0 1\nendif\nEnd\n");
+            sDisarm = Cy_Compile("ref rT\nref rFnvrWho\nBegin Function { rT }\nset rFnvrWho to rT.GetEquippedObject 5\nif rFnvrWho\nrT.UnequipItem rFnvrWho 0 1\nendif\nEnd\n");
             sKill = Cy_Compile("ref rT\nBegin Function { rT }\nrT.Kill player\nEnd\n");
             sKind = Cy_Compile("ref rT\nint iV\nBegin Function { rT }\nset iV to rT.GetCreatureType\nSetFunctionValue iV\nEnd\n");
-            sNearest = Cy_Compile("ref rW\nref rT\nref rBest\nfloat fD\nfloat fBest\nBegin Function { rW }\nset fBest to 3000\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != rW\nif rT != player\nif rT.GetDead == 0\nset fD to rW.GetDistance rT\nif fD < fBest\nset fBest to fD\nset rBest to rT\nendif\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nif rBest\nrW.StartCombat rBest\nendif\nEnd\n");
+            sNearest = Cy_Compile("ref rFnvrWho\nref rT\nref rBest\nfloat fD\nfloat fBest\nBegin Function { rFnvrWho }\nset fBest to 3000\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != rFnvrWho\nif rT != player\nif rT.GetDead == 0\nset fD to rFnvrWho.GetDistance rT\nif fD < fBest\nset fBest to fD\nset rBest to rT\nendif\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nif rBest\nrFnvrWho.StartCombat rBest\nendif\nEnd\n");
             sGlow = Cy_Compile("ref rT\nBegin Function { }\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != player\nif rT.GetDead == 0\nif player.GetDistance rT < 3150\nrT.PlayMagicShaderVisuals LifeDetected 1.5\nendif\nendif\nendif\nset rT to GetNextRef\nloop\nEnd\n");
             sGlowOff = Cy_Compile("ref rT\nBegin Function { }\nset rT to GetFirstRef 200 1\nwhile rT != 0\nif rT != player\nrT.StopMagicShaderVisuals LifeDetected\nendif\nset rT to GetNextRef\nloop\nEnd\n");
         }
@@ -890,8 +890,8 @@ static void Cy_FxFlush(void)
         if (scr && LookupForm(g_cyFxQ[i].id) == (void *)g_cyFxQ[i].ref && g_scriptIntf->CallFunctionAlt) {
             if (g_cyFxQ[i].fx == 6) {   /* Thunder Cannon: 100 electric damage to them and every enemy within 6 m (not your companions) */
                 static void *th = NULL; static bool thBad = false;
-                if (!th && !thBad) { th = Cy_Compile("ref rT\nref rW\nfloat fH\nint iN\nBegin Function { rT }\nset iN to 0\nset rW to GetFirstRef 200 1\nwhile rW != 0\nif rW != player\nif rW.GetDead == 0\nif rW.GetDistance rT < 420\n"
-                    "if rW == rT || rW.GetPlayerTeammate == 0\nset fH to rW.GetAV Health\nif fH <= 100\nrW.Kill player\nelse\nrW.DamageAV Health 100\nendif\nrW.CastImmediateOnSelf FNVVRMCEnchElectric\nrW.PlayMagicShaderVisuals PulseDisableFXShader 1\nset iN to iN + 1\nendif\nendif\nendif\nendif\nset rW to GetNextRef\nloop\nSetFunctionValue iN\nEnd\n");   /* (a while loop, like the other scripts here - a GoTo out of an if block can upset the game's if-tracking) */
+                if (!th && !thBad) { th = Cy_Compile("ref rT\nref rFnvrWho\nfloat fH\nint iN\nBegin Function { rT }\nset iN to 0\nset rFnvrWho to GetFirstRef 200 1\nwhile rFnvrWho != 0\nif rFnvrWho != player\nif rFnvrWho.GetDead == 0\nif rFnvrWho.GetDistance rT < 420\n"
+                    "if rFnvrWho == rT || rFnvrWho.GetPlayerTeammate == 0\nset fH to rFnvrWho.GetAV Health\nif fH <= 100\nrFnvrWho.Kill player\nelse\nrFnvrWho.DamageAV Health 100\nendif\nrFnvrWho.CastImmediateOnSelf FNVVRMCEnchElectric\nrFnvrWho.PlayMagicShaderVisuals PulseDisableFXShader 1\nset iN to iN + 1\nendif\nendif\nendif\nendif\nset rFnvrWho to GetNextRef\nloop\nSetFunctionValue iN\nEnd\n");   /* (a while loop, like the other scripts here - a GoTo out of an if block can upset the game's if-tracking) */
                     thBad = !th; if (thBad) Log("Thunder Cannon: couldn't set up its discharge"); }
                 double n = 0; if (th) Ce_Call(th, g_cyFxQ[i].ref, 1, 0, &n);
                 char m[80]; snprintf(m, sizeof m, "THUNDER CANNON - %d hit", (int)n); UIMessage(m); Cy_Buzz(3999);
@@ -1298,7 +1298,7 @@ static void Cy_FireTick(double now)
     if (!g_cyBaptism) { g_cyFHitR = g_cyFHitW; g_cyFireDealt = 0; return; }
     if (!sDmg && !hitBad) {
         sDmg = Cy_Compile("ref rT\nfloat fV\nBegin Function { rT }\nset fV to rT.GetHitHealthDamage\nSetFunctionValue fV\nEnd\n");
-        sWpn = Cy_Compile("ref rT\nref rW\nBegin Function { rT }\nset rW to rT.GetHitWeapon\nSetFunctionValue rW\nEnd\n");
+        sWpn = Cy_Compile("ref rT\nref rFnvrWho\nBegin Function { rT }\nset rFnvrWho to rT.GetHitWeapon\nSetFunctionValue rFnvrWho\nEnd\n");
         sHurt = Cy_Compile("ref rT\nint iV\nBegin Function { rT, iV }\nif rT.GetDead == 0\nrT.DamageAV Health iV\nendif\nEnd\n");
         hitBad = !sDmg;
         Log("Baptism by Fire: fire hits %s", hitBad ? "can't be measured (JIP LN's GetHitHealthDamage missing) - only thermal chrome heals" : "measured");
