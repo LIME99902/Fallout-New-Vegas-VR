@@ -1220,6 +1220,11 @@ static void Cy_HunterMateTick(double now)
         sDel = Cy_Compile("Begin Function { }\nplayer.RemovePerk FNVVRMCPerkSecondHeart\nSetFunctionValue 1\nEnd\n");
         Log("Hunter companion: ready (scripts %d%d%d%d%d%d%d%d%d)", !!sGet, !!sSet, !!sEars, !!sDead, !!sIsTeam, !!sTeam, !!sHas, !!sAdd, !!sDel);
     }
+    {   /* (2.18.27) Hunter's health: 1690 */
+        static int hg = -1; static void *sH = NULL; static bool hb = false;
+        if (hg != g_cyGen) { hg = g_cyGen;
+            if (!sH && !hb) { sH = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to 0\nif FNVVRMCHunterREF.GetBaseAV Health != 1690\nFNVVRMCHunterREF.SetAV Health 1690\nset fnviV to 1\nendif\nSetFunctionValue fnviV\nEnd\n"); hb = !sH; if (hb) Log("Hunter companion: the game wouldn't take his health script"); }
+            double hv = 0; if (sH && Cy_CallNum(sH, 0, 0, &hv)) Log("Hunter companion: Hunter's health is 1690%s", hv > 0.5 ? " (set now)" : ""); } }
     #define HM_RUN(scr, n, a, out, what) (scr && Cy_CallNum(scr, n, a, out) ? true : (Hm_Fail(what), false))
     double v = 0;
     if (!HM_RUN(sGet, 0, 0, &v, "read FNVVRMCHunterMate")) return;
