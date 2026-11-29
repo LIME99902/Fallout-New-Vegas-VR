@@ -1207,6 +1207,8 @@ static void Cy_HunterMateTick(double now)
     static double next = 0; static bool bad = false;
     static void *sGet, *sSet, *sEars, *sDead, *sIsTeam, *sTeam, *sHas, *sAdd, *sDel;
     if (bad || now < next) return;
+    if (((const volatile bool *)0x011F308F)[1009] || IsMenuMode()) return;   /* (2.18.35: never mid-conversation or in a menu - scripts changing his
+       teammate state and the globals his topics test, run every second while you talked to him, are the likely freeze) */
     next = now + 1000.0;
     if (!sGet) {
         sGet = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to FNVVRMCHunterMate\nSetFunctionValue fnviV\nEnd\n");
@@ -1229,7 +1231,7 @@ static void Cy_HunterMateTick(double now)
     {   /* (2.18.29) Ulysses travelling with you (the All Companions mod makes him a companion): Hunter's "Found Ulysses" talk */
         static void *sU = NULL; static bool ub = false; static int uWas = -1;
         if (!sU && !ub) { sU = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to 0\nif NVDLC04UlyssesREF.GetDead == 0\nif NVDLC04UlyssesREF.GetPlayerTeammate\nset fnviV to 1\nendif\nendif\n"
-                                          "set FNVVRMCUlyssesTeam to fnviV\nSetFunctionValue fnviV\nEnd\n"); ub = !sU; if (ub) Log("Hunter companion: no Ulysses check (Lonesome Road or Hunter.esp 2.18.29 missing)"); }
+                                          "if FNVVRMCUlyssesTeam != fnviV\nset FNVVRMCUlyssesTeam to fnviV\nendif\nSetFunctionValue fnviV\nEnd\n"); ub = !sU; if (ub) Log("Hunter companion: no Ulysses check (Lonesome Road or Hunter.esp 2.18.29 missing)"); }
         double uv = 0; if (sU && Cy_CallNum(sU, 0, 0, &uv) && (int)uv != uWas) { uWas = (int)uv; Log("Hunter companion: Ulysses %s", uv > 0.5 ? "is travelling with you" : "isn't with you"); } }
     #define HM_RUN(scr, n, a, out, what) (scr && Cy_CallNum(scr, n, a, out) ? true : (Hm_Fail(what), false))
     double v = 0;
@@ -2019,6 +2021,9 @@ static void MB_Prepare(char *cam, bool armsPosed)
             CEnemy *e = &g_ce[i]; if (!e->bladeK) continue;
             float rate = e->bladeOut ? 1.0f / 0.45f : -1.0f / 0.35f; e->bladeT += rate * dt; if (e->bladeT < 0) e->bladeT = 0; if (e->bladeT > 1) e->bladeT = 1;
             if (e->bladeT <= 0.001f || !e->bRoot) continue;
+            {   /* (its 3D still the one the bones were found in - not unloaded or rebuilt since) */
+                char *rf = Ce_Ref(e), *rs = rf ? *(char **)(rf + 0x64) : NULL, *root = rs && !IsBadReadPtr(rs, 0x18) ? *(char **)(rs + 0x14) : NULL;
+                if (root != e->bRoot) continue; }
             for (int h = 0; h < 2 && g_mbNpcN < 16; h++) {
                 char *H = e->bH[h], *F1 = e->bF1[h], *F0 = e->bF0[h];
                 if (!H || !F1 || !F0 || IsBadReadPtr(H, 0xC0) || IsBadReadPtr(F1, 0xC0) || IsBadReadPtr(F0, 0xC0) || !AsNode(H)) continue;

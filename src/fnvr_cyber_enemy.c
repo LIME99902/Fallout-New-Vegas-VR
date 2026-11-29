@@ -525,6 +525,7 @@ static void Ce_MeleeSecond(char *att, char *vic)   /* (a dual-wielder's melee hi
 static void Ce_Tick(double now)
 {
     if (!g_cyEnemies) return;
+    if (((const volatile bool *)0x011F308F)[1009]) { InterlockedExchange(&g_ceEvN, 0); return; }   /* (2.18.35: nothing done to characters mid-conversation - your companion may be the one you're talking to) */
     for (int i = 0; i < g_ceUndoN; i++) {   /* (a save made while an enemy's boost was on: undone once it's loaded) */
         char *ref = (char *)LookupForm(g_ceUndo[i].refID);
         if (ref && !IsBadReadPtr(ref, 0x80)) {
