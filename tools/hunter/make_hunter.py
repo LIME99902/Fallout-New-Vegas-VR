@@ -520,7 +520,7 @@ CAESAR_DEAD = cond(84, CAESAR, 0, op=0x60, val=1.0)
 LEGION = 0x000F43DD   # RepNVCaesarsLegion
 LEGION_FRIEND = [cond(573, LEGION, 1, op=0x60, val=40.0), cond(573, LEGION, 0, op=0x80, val=12.0), cond(74, MATE_ID, 0, op=0x20, val=1.0)]   # liked, Hunter not with you (!= 1)
 TJ = {k: new() for k in ('INTRO', 'HUNTER', 'NOREDS', 'CAESAR', 'LEAVE', 'WHO', 'ANSWER', 'BMT', 'CHROME')}
-PR = {'HUNTER': "So you're the Legion's ripper. With a rig like that, I'd expect some nicer-looking installs on the reds outside.",
+PR = {'HUNTER': "(Hunter) So you're the Legion's ripper. With a rig like that, I'd expect some nicer-looking installs on the reds outside.",
       'NOREDS': "Not any reds left after our walk through the Fort. Not even Caesar.",
       'CAESAR': "Caesar wanted to see me, and nobody seemed to mind my friend here. Think they were scared of him.",
       'LEAVE': "[Leave]",
@@ -641,9 +641,8 @@ for r_ in walk(dial_items):
 # (2.18.26) Hunter's robobrain line inside Judas's conversation (he speaks it as the second speaker) - starting a separate talk
 # afterwards never reached you. With Hunter beside you, Judas's Ulysses answer offers it; without him, the answer ends the talk.
 T_JROBO = new()
-jr = jinfo("Robobrains, huh? Basically slaves themselves. Too bad you weren't NCR - might've been worth something then.",
-           prompt="[Hunter speaks up]", goodbye=True, conds=HUNTER_HERE)
-jr.set('ANAM', fid(NPC_ID))   # (spoken by Hunter)
+HUNTER_ROBO = "(Hunter) Robobrains, huh? Basically slaves themselves. Too bad you weren't NCR - might've been worth something then."
+jr = jinfo("Enough talk.", prompt=HUNTER_ROBO, goodbye=True, conds=HUNTER_HERE)   # (2.18.26: Hunter's line as the choice, like his first one - Judas answers, then the fight)
 j_ans.subs = [x for x in j_ans.subs if not (x[0] == 'DATA')]; j_ans.subs.insert(0, ['DATA', bytes([0, 0, 0, 0])])   # (no longer the end of the talk)
 j_ans.subs.insert([k for k, x in enumerate(j_ans.subs) if x[0] == 'SCHR'][0], ['TCLT', fid(T_JROBO)])
 add_conds(j_ans, HUNTER_HERE)
@@ -653,7 +652,7 @@ j_ans2.set('PNAM', fid(j_ans.fid)); j_ansF.set('PNAM', fid(j_ans2.fid))
 for g_ in dial_items:
     if isinstance(g_, Grup) and g_.gtype == 7 and g_.label == TJ['ANSWER']:
         g_.items.insert(g_.items.index(j_ans) + 1, j_ans2)
-dial_items += [topic(T_JROBO, 'FNVVRMCJudasTopicHunterRobo', "[Hunter speaks up]"), Grup(T_JROBO, 7, [jr])]
+dial_items += [topic(T_JROBO, 'FNVVRMCJudasTopicHunterRobo', HUNTER_ROBO), Grup(T_JROBO, 7, [jr])]
 
 # ---------------------------------------------------------------- write
 top = [
