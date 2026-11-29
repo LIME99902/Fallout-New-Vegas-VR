@@ -1185,26 +1185,50 @@ static void Cy_AddonCheck(void)
    (his follow package runs while it's 1) and you get his perk, Second Heart. "Head back to the clinic" sets 2 (he walks
    home, the perk goes), "Let's get back to work" 1 again. If he dies the perk goes too. */
 static int g_cyMate = 0;
+static void Hm_Fail(const char *what) { static int n = 0; if (n++ < 20) Log("Hunter companion: the game wouldn't %s", what); }
 static void Cy_HunterMateTick(double now)
 {
-    static double next = 0; static void *s = NULL; static bool bad = false;
+    /* (2.18.17: one small script per job, each logged if the game refuses or fails it - the one big script did nothing at all
+       in the game, silently, so Hunter never joined) */
+    static double next = 0; static bool bad = false;
+    static void *sGet, *sSet, *sEars, *sDead, *sIsTeam, *sTeam, *sHas, *sAdd, *sDel;
     if (bad || now < next) return;
     next = now + 1000.0;
-    if (!s) {
-        s = Cy_Compile("int fnviV\nint fnviR\nBegin Function { }\nset fnviV to FNVVRMCHunterMate\nset fnviR to 0\n"
-            "if fnviV == 3\nplayer.RemoveItem LegionEar 50\nset FNVVRMCHunterMate to 1\nset fnviV to 1\nset fnviR to 10\nendif\n"
-            "if fnviV == 4\nset FNVVRMCHunterMate to 1\nset fnviV to 1\nset fnviR to 10\nendif\n"
-            "if FNVVRMCHunterREF.GetDead\nset fnviV to 0\nendif\n"
-            "if fnviV == 1\nif FNVVRMCHunterREF.GetPlayerTeammate == 0\nFNVVRMCHunterREF.SetPlayerTeammate 1\nFNVVRMCHunterREF.EvaluatePackage\nendif\n"
-            "if player.HasPerk FNVVRMCPerkSecondHeart == 0\nplayer.AddPerk FNVVRMCPerkSecondHeart\nendif\nset fnviR to fnviR + 100\n"
-            "else\nif FNVVRMCHunterREF.GetPlayerTeammate\nFNVVRMCHunterREF.SetPlayerTeammate 0\nFNVVRMCHunterREF.EvaluatePackage\nendif\n"
-            "if player.HasPerk FNVVRMCPerkSecondHeart\nplayer.RemovePerk FNVVRMCPerkSecondHeart\nendif\nendif\n"
-            "set fnviR to fnviR + fnviV\nSetFunctionValue fnviR\nEnd\n");
-        if (!s) { bad = true; Log("Hunter companion: not available (FNVVRMC - Hunter.esp 2.18.5 or newer isn't loaded)"); return; }
+    if (!sGet) {
+        sGet = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to FNVVRMCHunterMate\nSetFunctionValue fnviV\nEnd\n");
+        if (!sGet) { bad = true; Log("Hunter companion: not available (FNVVRMC - Hunter.esp 2.18.5 or newer isn't loaded)"); return; }
+        sSet = Cy_Compile("int fnviV\nBegin Function { fnviV }\nset FNVVRMCHunterMate to fnviV\nSetFunctionValue 1\nEnd\n");
+        sEars = Cy_Compile("Begin Function { }\nplayer.RemoveItem LegionEar 50\nSetFunctionValue 1\nEnd\n");
+        sDead = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to FNVVRMCHunterREF.GetDead\nSetFunctionValue fnviV\nEnd\n");
+        sIsTeam = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to FNVVRMCHunterREF.GetPlayerTeammate\nSetFunctionValue fnviV\nEnd\n");
+        sTeam = Cy_Compile("int fnviV\nBegin Function { fnviV }\nFNVVRMCHunterREF.SetPlayerTeammate fnviV\nFNVVRMCHunterREF.EvaluatePackage\nSetFunctionValue 1\nEnd\n");
+        sHas = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to player.HasPerk FNVVRMCPerkSecondHeart\nSetFunctionValue fnviV\nEnd\n");
+        sAdd = Cy_Compile("Begin Function { }\nplayer.AddPerk FNVVRMCPerkSecondHeart\nSetFunctionValue 1\nEnd\n");
+        sDel = Cy_Compile("Begin Function { }\nplayer.RemovePerk FNVVRMCPerkSecondHeart\nSetFunctionValue 1\nEnd\n");
+        Log("Hunter companion: ready (scripts %d%d%d%d%d%d%d%d%d)", !!sGet, !!sSet, !!sEars, !!sDead, !!sIsTeam, !!sTeam, !!sHas, !!sAdd, !!sDel);
     }
-    double v = 0; if (!Cy_CallNum(s, 0, 0, &v)) return;
-    int r = (int)v, mate = r % 10;
-    if ((r / 10) % 10 == 1) { UIMessage("Hunter has joined you - Second Heart"); Cy_Buzz(2500); Log("Hunter companion: Hunter joined you (50 Legion ears, or Caesar already dead) - Second Heart"); }
+    #define HM_RUN(scr, n, a, out, what) (scr && Cy_CallNum(scr, n, a, out) ? true : (Hm_Fail(what), false))
+    double v = 0;
+    if (!HM_RUN(sGet, 0, 0, &v, "read FNVVRMCHunterMate")) return;
+    int mate = (int)v; bool joined = false;
+    if (mate == 3 || mate == 4) {   /* he just said yes: 3 = for 50 Legion ears, 4 = Caesar's already dead (no ears) */
+        if (mate == 3) HM_RUN(sEars, 0, 0, NULL, "take the 50 Legion ears");
+        HM_RUN(sSet, 1, 1, NULL, "set FNVVRMCHunterMate to 1");
+        mate = 1; joined = true;
+    }
+    double dead = 0; HM_RUN(sDead, 0, 0, &dead, "check if Hunter is dead");
+    if (dead > 0.5) mate = 0;
+    double team = 0, has = 0; HM_RUN(sIsTeam, 0, 0, &team, "check Hunter's teammate status"); HM_RUN(sHas, 0, 0, &has, "check the Second Heart perk");
+    if (mate == 1) {
+        if (team < 0.5 && HM_RUN(sTeam, 1, 1, NULL, "make Hunter your teammate")) Log("Hunter companion: Hunter is your teammate now - following you");
+        if (has < 0.5) HM_RUN(sAdd, 0, 0, NULL, "give the Second Heart perk");
+    } else {
+        if (team > 0.5) HM_RUN(sTeam, 1, 0, NULL, "let Hunter go");
+        if (has > 0.5) HM_RUN(sDel, 0, 0, NULL, "take the Second Heart perk");
+    }
+    #undef HM_RUN
+    int r = (joined ? 10 : 0) + (mate == 1 ? 100 : 0) + mate;
+    if (joined) { UIMessage("Hunter has joined you - Second Heart"); Cy_Buzz(2500); Log("Hunter companion: Hunter joined you (%s) - Second Heart", (int)v == 3 ? "50 Legion ears" : "Caesar already dead"); }
     else if (mate != g_cyMate) Log("Hunter companion: %s", mate == 1 ? "with you" : mate == 2 ? "waiting at the clinic" : "not with you");
     if (mate != g_cyMate && g_cyMate == 1 && mate == 2) UIMessage("Hunter is heading back to the clinic");
     g_cyMate = mate; g_cyHeart2 = r >= 100;
@@ -1563,8 +1587,10 @@ static void Cy_Tick(void)
                 bool have = false; for (int m = 0; m < in->n; m++) if (!strcmp(in->m[m].av, c->mod[k].av)) have = true;
                 if (have || in->n >= CY_MAXMOD) continue;
                 if (Cy_ModAV(c->mod[k].av, c->mod[k].amt)) { snprintf(in->m[in->n].av, sizeof in->m[0].av, "%s", c->mod[k].av); in->m[in->n].amt = c->mod[k].amt; in->n++; added++; }
+                else Log("Cyberware: %s - still couldn't change %s", c->name, c->mod[k].av);
             }
         }
+        Log("Cyberware: checked your chrome's stat changes after loading - %d added", added);
         if (added) Log("Cyberware: %d stat change%s your chrome should have made are in now", added, added == 1 ? "" : "s");
     }
     Cy_HunterMateTick(now);
