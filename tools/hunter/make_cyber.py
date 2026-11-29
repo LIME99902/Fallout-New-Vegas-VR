@@ -75,7 +75,15 @@ P_BAPTISM = perk('FNVVRMCPerkBaptismByFire', 'Baptism by Fire',
     "The Burned Man is dead by your hand, and his fire is yours. Fire damage you deal heals you for 50% of it - flamers, "
     "incinerators, the Shishkebab, thermal arm blades and Mech Arms, thermal rockets and Jack's Favorite. Each heal adds "
     "+10% fire damage for 5 seconds (up to 10 stacks, +100%), and while it lasts your thermal chrome arms always set them on fire.")
-top = [Grup(b'ENCH', 0, enchs), Grup(b'EXPL', 0, expls), Grup(b'PROJ', 0, projs), Grup(b'PERK', 0, [P_BAPTISM])]
+# (2.18.25) what chromed characters with mantis blades fight with: the game's own Fists (unarmed moves), as "Mantis Blades" -
+# FNVR.dll puts it in their hands when a fight starts (the blades come out, drawn by FNVR) and takes it away after
+_, wp = read_plugin(FNV, want={'WEAP'})
+MB = [r for r in walk(wp) if r.fid == 0x1F4][0].copy(); MB.fid = new()
+MB.set('EDID', z('FNVVRMCMantisBlades'))
+MB.subs.insert([k for k, x in enumerate(MB.subs) if x[0] == 'OBND'][0] + 1, ['FULL', z('Mantis Blades')])
+d = bytearray(MB.get('DATA')); struct.pack_into('<iifh', d, 0, 0, 1000, 0.0, 24); MB.set('DATA', bytes(d))   # (damage 24; chrome's Unarmed Damage on top)
+d = bytearray(MB.get('DNAM')); struct.pack_into('<f', d, 8, 1.4); d[12] |= 0x80; MB.set('DNAM', bytes(d))   # (longer reach; not playable - never on you)
+top = [Grup(b'ENCH', 0, enchs), Grup(b'EXPL', 0, expls), Grup(b'PROJ', 0, projs), Grup(b'PERK', 0, [P_BAPTISM]), Grup(b'WEAP', 0, [MB])]
 def count(items): return sum(1 + (count(x.items) if isinstance(x, Grup) else 0) for x in items)
 hdr = Rec('TES4', 0, subs=[['HEDR', struct.pack('<fiI', 1.34, count(top), nid[0])], ['CNAM', z('FNVVRMC')],
                            ['SNAM', z('FNVVRMC cyberware: arm launcher rockets, the effects of arm weapons, and the Baptism by Fire perk.')],

@@ -70,3 +70,7 @@ Finishing **Ripper on the Hill** gives **+30 NCR fame**. Once you've left the Fo
 - "I've been to Big Mountain before, and left." now leads on to "[Speech 75] Didn't answer my question."
 - Judas carries 30 caps and is a maxed-out boss (2.18.23): full chrome, a Backup Heart, a Berserker Core and thermal mantis blades. Strength, Agility and Endurance 10 (2.18.24), so he gets Praying Mantis: each hit bleeds you and heals him 2% per stack (up to 10 stacks, 5 s). Every hit from his gladius sets the target on fire and throws them back (you get knocked back).
 - Hunter: "Let's trade gear." opens his inventory once the talk ends.
+
+## 2.18.25 - characters' mantis blades
+- Enemies with arm blades (Judas included) switch to the "Mantis Blades" weapon when a fight starts. It's from FNVVRMC - Cyberware.esp and uses the game's unarmed moves. Their blades slide out of their forearms with the deploy animation. When the fight ends the blades slide back in and the weapon goes away.
+- The blades are drawn on their hand bones within 60 m of you, and walls hide them. Your companions keep their guns.

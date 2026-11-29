@@ -44,6 +44,8 @@ typedef struct {
     bool ambiChecked;                        /* (Hunter: always an Ambidex Coprocessor - his two Vectors) */
     uint8_t mateLvl;                         /* (a companion: the level of yours its chrome was last topped up for) */
     bool ambi; char *dualModel, *dualParent, *dualProj; void *dualWeap; int dualType; bool dualOn;   /* (dual-wielding: the left-hand copy) */
+    bool bladeChk; int8_t bladeK; bool bladeIn, bladeOut; float bladeT;   /* (mantis blades: kind+1 (0 none), the Mantis Blades weapon in its hands, out now, how far out) */
+    char *bRoot, *bH[2], *bF1[2], *bF0[2];   /* (its hand and finger bones, for drawing the blades) */
 } CEnemy;
 typedef struct {                             /* (as kept in the co-save) */
     uint32_t refID; uint8_t nImp, boss, over, heartUsed; int32_t cap, load;
@@ -408,6 +410,39 @@ static bool Ce_WeaponOut(char *ref)
     static void *s = NULL; if (!s) s = Cy_Compile("ref rFnvrWho\nint fnviV\nBegin Function { rFnvrWho }\nset fnviV to rFnvrWho.IsWeaponOut\nSetFunctionValue fnviV\nEnd\n");
     double v = 0; return Ce_Call(s, ref, 1, 0, &v) && v > 0.5;
 }
+/* (every half second) an enemy with mantis blades: a fight starts - the Mantis Blades weapon (unarmed moves) in its hands and the
+   blades come out; the fight's over - put away again */
+static void Ce_BladeTick(CEnemy *e, char *ref)
+{
+    if (!e->bladeChk) {
+        e->bladeChk = true; e->bladeK = 0;
+        for (int k = 0; k < e->nImp; k++) { const char *id = g_cyCat[e->imp[k]].id;
+            if (!strcmp(id, "arm_kinetic")) e->bladeK = 1; else if (!strcmp(id, "arm_thermal")) e->bladeK = 2; else if (!strcmp(id, "arm_shock")) e->bladeK = 3; else if (!strcmp(id, "arm_toxin")) e->bladeK = 4; }
+        if (e->bladeK && (Ce_Num(5, ref) > 0.5 || !strcmp(Cy_RefName(ref), "Hunter"))) e->bladeK = 0;   /* (not your companions: they keep their guns) */
+    }
+    if (!e->bladeK) return;
+    static void *sOn = NULL, *sOff = NULL; static bool bad = false;
+    if (!sOn && !bad) {
+        sOn = Cy_Compile("ref rFnvrWho\nBegin Function { rFnvrWho }\nif rFnvrWho.GetItemCount FNVVRMCMantisBlades == 0\nrFnvrWho.AddItem FNVVRMCMantisBlades 1 1\nendif\nrFnvrWho.EquipItem FNVVRMCMantisBlades 1 1\nSetFunctionValue 1\nEnd\n");
+        sOff = Cy_Compile("ref rFnvrWho\nBegin Function { rFnvrWho }\nif rFnvrWho.GetItemCount FNVVRMCMantisBlades\nrFnvrWho.UnequipItem FNVVRMCMantisBlades 0 1\nrFnvrWho.RemoveItem FNVVRMCMantisBlades 1 1\nendif\nSetFunctionValue 1\nEnd\n");
+        bad = !sOn || !sOff; if (bad) Log("Chromed enemy: no Mantis Blades weapon (FNVVRMC - Cyberware.esp 2.18.25 or newer isn't loaded) - blades drawn only");
+    }
+    bool dead = Ce_Num(2, ref) > 0.5, fight = !dead && !e->off && Ce_Num(4, ref) > 0.5;
+    if (fight && !e->bladeIn && sOn) { Ce_Call(sOn, ref, 1, 0, NULL); e->bladeIn = true; Log("Chromed enemy: %s's mantis blades come out", Cy_RefName(ref)); }
+    else if (fight && e->bladeIn && sOn) { char *w = Ce_Equipped(ref); const char *nm = w && !IsBadReadPtr(w + 0x34, 4) ? *(const char **)(w + 0x34) : NULL;
+        if (w && nm && !IsBadStringPtrA(nm, 32) && strcmp(nm, "Mantis Blades")) Ce_Call(sOn, ref, 1, 0, NULL); }   /* (switched to another weapon: back to the blades) */
+    else if (!fight && e->bladeIn && sOff) { Ce_Call(sOff, ref, 1, 0, NULL); e->bladeIn = false; }
+    e->bladeOut = fight;
+    char *rs = *(char **)(ref + 0x64), *root = rs && !IsBadReadPtr(rs, 0x18) ? *(char **)(rs + 0x14) : NULL;
+    if (root != e->bRoot) {
+        e->bRoot = root; memset(e->bH, 0, sizeof e->bH); memset(e->bF1, 0, sizeof e->bF1); memset(e->bF0, 0, sizeof e->bF0);
+        if (root && !IsBadReadPtr(root, 0xB0)) for (int h = 0; h < 2; h++) { char nm[32];
+            snprintf(nm, sizeof nm, "Bip01 %c Hand", h ? 'R' : 'L'); e->bH[h] = FindBone(root, nm, 0);
+            snprintf(nm, sizeof nm, "Bip01 %c Finger1", h ? 'R' : 'L'); e->bF1[h] = FindBone(root, nm, 0);
+            snprintf(nm, sizeof nm, "Bip01 %c Finger0", h ? 'R' : 'L'); e->bF0[h] = FindBone(root, nm, 0); }
+        if (root && (!e->bH[0] || !e->bF1[0] || !e->bF0[0])) { static int nl = 0; if (nl++ < 6) Log("Chromed enemy: %s has no hand/finger bones for its blades", Cy_RefName(ref)); }
+    }
+}
 static void Ce_DualDetach(CEnemy *e)
 {
     char *m = e->dualModel, *p = e->dualParent; e->dualParent = NULL; e->dualOn = false;
@@ -535,6 +570,7 @@ static void Ce_Tick(double now)
             if (rr && Ce_Num(2, rr) < 0.5) { Ce_ChromeSet(e, rr, true); Log("Chromed enemy: %s's chrome came back online", Cy_RefName(rr)); }
             e->off = false;
         }
+        if (!e->bladeChk || e->bladeK) { char *rb = Ce_Ref(e); if (rb) Ce_BladeTick(e, rb); else { e->bRoot = NULL; e->bladeOut = false; } }
         bool fighting = now - e->seenAt < 6000.0;
         if (!fighting && !e->abilOn && !e->psycho) { if (e->dualOn || (e->dualModel && e->dualParent)) Ce_DualDetach(e); continue; }
         char *ref = Ce_Ref(e);

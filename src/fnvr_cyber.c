@@ -1863,6 +1863,7 @@ static bool  g_mbDraw[2];                    /* drawn this frame */
 static char *g_mbBone[2];                    /* the drawn hand bone it rides on */
 static float g_mbL[2][4][3];                 /* origin and model X/Y/Z in the bone's own axes (game units) */
 static char *g_mbCam = NULL;
+static struct { int set; float t; float B[4][3]; } g_mbNpc[16]; static int g_mbNpcN = 0;   /* (characters' blades this frame, in the world) */
 static float *g_mbVtx = NULL; static int g_mbVtxCap = 0;
 
 static void MB_Load(void)
@@ -1916,8 +1917,41 @@ static void MB_Prepare(char *cam, bool armsPosed)
 {
     static double last = 0; double now = QpcMs(); float dt = last > 0 ? (float)((now - last) / 1000.0) : 0.0f; last = now;
     if (dt > 0.1f) dt = 0.1f;
-    g_mbWantF = false; g_mbDraw[0] = g_mbDraw[1] = false; g_mbCam = cam;
-    if (!g_cyOn || !armsPosed || !cam) { g_mbT[0] = g_mbT[1] = 0; return; }
+    g_mbWantF = false; g_mbDraw[0] = g_mbDraw[1] = false; g_mbCam = cam; g_mbNpcWantF = false; g_mbNpcN = 0;
+    if (!g_cyOn || !cam) { g_mbT[0] = g_mbT[1] = 0; return; }
+    {   /* characters with mantis blades: out in a fight (the animation out of the arm), back in after */
+        bool any = false; for (int i = 0; i < g_ceN && !any; i++) if (g_ce[i].bladeK) any = true;
+        if (any) MB_Load();
+        const float *Cp = (const float *)(cam + NIAV_WORLD_TRANSLATE);
+        for (int i = 0; i < g_ceN && g_mblN; i++) {
+            CEnemy *e = &g_ce[i]; if (!e->bladeK) continue;
+            float rate = e->bladeOut ? 1.0f / 0.45f : -1.0f / 0.35f; e->bladeT += rate * dt; if (e->bladeT < 0) e->bladeT = 0; if (e->bladeT > 1) e->bladeT = 1;
+            if (e->bladeT <= 0.001f || !e->bRoot) continue;
+            for (int h = 0; h < 2 && g_mbNpcN < 16; h++) {
+                char *H = e->bH[h], *F1 = e->bF1[h], *F0 = e->bF0[h];
+                if (!H || !F1 || !F0 || IsBadReadPtr(H, 0xC0) || IsBadReadPtr(F1, 0xC0) || IsBadReadPtr(F0, 0xC0) || !AsNode(H)) continue;
+                const float *Ph = (const float *)(H + NIAV_WORLD_TRANSLATE), *P1 = (const float *)(F1 + NIAV_WORLD_TRANSLATE), *P0 = (const float *)(F0 + NIAV_WORLD_TRANSLATE);
+                float dc[3]; V3Sub(dc, Ph, Cp); if (V3Dot(dc, dc) > (60.0f * g_unitsPerMeter) * (60.0f * g_unitsPerMeter)) continue;   /* (near you only) */
+                float fwd[3], th[3], up[3], rt[3]; V3Sub(fwd, P1, Ph); V3Sub(th, P0, Ph);
+                float fl = V3Len(fwd); if (fl < 0.5f) continue; for (int k = 0; k < 3; k++) fwd[k] /= fl;
+                float d = V3Dot(th, fwd); for (int k = 0; k < 3; k++) th[k] -= fwd[k] * d;
+                float tl = V3Len(th); if (tl < 0.05f) continue; for (int k = 0; k < 3; k++) th[k] /= tl;
+                /* the back of the hand: forward x thumb on the right hand, the other way on the left */
+                up[0] = fwd[1] * th[2] - fwd[2] * th[1]; up[1] = fwd[2] * th[0] - fwd[0] * th[2]; up[2] = fwd[0] * th[1] - fwd[1] * th[0];
+                if (!h) for (int k = 0; k < 3; k++) up[k] = -up[k];
+                rt[0] = fwd[1] * up[2] - fwd[2] * up[1]; rt[1] = fwd[2] * up[0] - fwd[0] * up[2]; rt[2] = fwd[0] * up[1] - fwd[1] * up[0];
+                float sc = *(const float *)(H + NIAV_WORLD_SCALE); if (!(sc > 0.0001f && sc < 100.0f)) sc = 1.0f;
+                float u = g_unitsPerMeter * sc;
+                int s = MB_Find(e->bladeK == 2 ? (h ? "Thermal_R" : "Thermal_L") : e->bladeK == 3 ? (h ? "Shock_R" : "Shock_L") : e->bladeK == 4 ? (h ? "Toxin_R" : "Toxin_L") : (h ? "Kinetic_R" : "Kinetic_L"));
+                if (s < 0) s = 0;
+                g_mbNpc[g_mbNpcN].set = s; g_mbNpc[g_mbNpcN].t = e->bladeT;
+                for (int k = 0; k < 3; k++) { g_mbNpc[g_mbNpcN].B[0][k] = Ph[k]; g_mbNpc[g_mbNpcN].B[1][k] = rt[k] * u; g_mbNpc[g_mbNpcN].B[2][k] = fwd[k] * u; g_mbNpc[g_mbNpcN].B[3][k] = up[k] * u; }
+                g_mbNpcN++;
+            }
+        }
+        g_mbNpcWantF = g_mbNpcN > 0;
+    }
+    if (!armsPosed) { g_mbT[0] = g_mbT[1] = 0; return; }
     if (g_cyArmKindH[0] != 1 && g_cyArmKindH[1] != 1) { g_mbT[0] = g_mbT[1] = 0; return; }
     MB_Load(); if (!g_mblN) return;
     int wt = PlayerWeaponType(); bool fists = PlayerWeaponOut() && wt <= 0 && wt > -2;
@@ -1958,8 +1992,60 @@ static void MB_Prepare(char *cam, bool armsPosed)
     }
 }
 
-/* (inside the game's drawing, at the first draw of the hands' pass) */
-static void MB_Pass(IDirect3DDevice9 *dev)
+static int MB_DrawBlade(IDirect3DDevice9 *dev, MbSet *S, float B[4][3], float tIn, bool npc)
+{
+    int drawn = 0; float e = tIn;
+        /* the animation frame: eased, between two of the sampled frames */
+    e = e * e * (3.0f - 2.0f * e);
+        float fp = e * (float)(S->nFr - 1); int f0 = (int)fp; if (f0 >= S->nFr - 1) f0 = S->nFr - 2; float fw = fp - (float)f0;
+        float G[3][12];
+        for (int g = 0; g < 3; g++) { const float *a = S->fr + ((size_t)g * S->nFr + f0) * 12, *c = a + 12; for (int k = 0; k < 12; k++) G[g][k] = a[k] + (c[k] - a[k]) * fw; }
+        for (int q = 0; q < S->nm; q++) {
+            MbMesh *M = &S->m[q]; if (M->nv <= 0 || M->ni < 3) continue;
+            const float *g = G[M->grp];
+            float W[3][4];   /* model-to-world for this piece */
+            for (int i = 0; i < 3; i++) {
+                for (int c = 0; c < 3; c++) W[i][c] = B[1][i] * g[0 * 4 + c] + B[2][i] * g[1 * 4 + c] + B[3][i] * g[2 * 4 + c];
+                W[i][3] = B[0][i] + B[1][i] * g[3] + B[2][i] * g[7] + B[3][i] * g[11];
+            }
+            float *o = g_mbVtx;
+            for (int k = 0; k < M->nv; k++, o += 6) {
+                const float *v = M->pos + k * 3, *nn = M->nrm + k * 3;
+                for (int i = 0; i < 3; i++) { o[i] = W[i][0] * v[0] + W[i][1] * v[1] + W[i][2] * v[2] + W[i][3]; o[3 + i] = W[i][0] * nn[0] + W[i][1] * nn[1] + W[i][2] * nn[2]; }
+            }
+            /* its look: the blade's colour on the steel, the edge bright, the accents (thermal glow) as modelled */
+            bool matte = g_mbMatte && !npc;   /* (characters' blades: plain shiny steel - your colour is yours) */
+            float col[3] = { 0.6f, 0.62f, 0.66f }, em[3] = { 0, 0, 0 }, spec = matte ? 0.0f : 0.9f, pw = matte ? 4.0f : 48.0f;
+            switch (M->cls) {
+            case 0: if (npc) { col[0] = 0.62f; col[1] = 0.64f; col[2] = 0.68f; } else MB_Hsv(g_mbHue, g_mbSat, g_mbVal, col); break;
+            case 1: col[0] = col[1] = 0.07f; col[2] = 0.08f; spec *= 0.5f; break;
+            case 2: if (M->em[0] + M->em[1] + M->em[2] > 0.01f) { memcpy(col, M->col, 12); for (int i = 0; i < 3; i++) em[i] = fminf(M->col[i] * 0.85f, 1.0f); }
+                    else { col[0] = 0.86f; col[1] = 0.88f; col[2] = 0.92f; spec = matte ? 0.15f : 1.0f; pw = matte ? 6.0f : 80.0f; } break;
+            case 3: memcpy(col, M->col, 12); if (M->em[0] + M->em[1] + M->em[2] > 0.01f) for (int i = 0; i < 3; i++) em[i] = fminf(M->col[i] * 0.9f, 1.0f); break;
+            default: col[0] = col[1] = 0.24f; col[2] = 0.26f; break;
+            }
+            D3DMATERIAL9 mt; memset(&mt, 0, sizeof mt);
+            mt.Diffuse.r = col[0]; mt.Diffuse.g = col[1]; mt.Diffuse.b = col[2]; mt.Diffuse.a = 1.0f;
+            mt.Ambient = mt.Diffuse; mt.Specular.r = mt.Specular.g = mt.Specular.b = spec; mt.Specular.a = 1.0f; mt.Power = pw;
+            mt.Emissive.r = em[0]; mt.Emissive.g = em[1]; mt.Emissive.b = em[2];
+            IDirect3DDevice9_SetMaterial(dev, &mt);
+            if (SUCCEEDED(IDirect3DDevice9_DrawIndexedPrimitiveUP(dev, D3DPT_TRIANGLELIST, 0, (UINT)M->nv, (UINT)(M->ni / 3), M->idx, D3DFMT_INDEX16, g_mbVtx, 24))) drawn++;
+        }
+    return drawn;
+}
+/* (inside the game's drawing: your blades at the first draw of the hands' pass; characters' blades just before the hands' pass
+   clears depth - the world's depth still there, so walls hide them) */
+static void MB_Pass2(IDirect3DDevice9 *dev, bool npc);
+static void MB_Pass(IDirect3DDevice9 *dev) { MB_Pass2(dev, false); }
+static void MB_PassNpc(IDirect3DDevice9 *dev)   /* (Hook_DevClear: just before the hands' pass clears depth) */
+{
+    IDirect3DSurface9 *rt = NULL;
+    if (FAILED(IDirect3DDevice9_GetRenderTarget(dev, 0, &rt)) || !rt) return;
+    D3DSURFACE_DESC d; IDirect3DSurface9_GetDesc(rt, &d); IDirect3DSurface9_Release(rt);
+    if (!(d.Width * 10 >= g_bbW * 9 && d.Height * 10 >= g_bbH * 9)) return;
+    MB_Pass2(dev, true);
+}
+static void MB_Pass2(IDirect3DDevice9 *dev, bool npc)
 {
     char *cam = g_mbCam;
     if (!cam || !g_mblN || IsBadReadPtr(cam, 0xF0)) return;
@@ -1974,7 +2060,7 @@ static void MB_Pass(IDirect3DDevice9 *dev)
     float rowLen = sqrtf(Rv[0][0] * Rv[0][0] + Rv[0][1] * Rv[0][1] + Rv[0][2] * Rv[0][2]);
     bool relative = persp && fabsf(rowLen - 1.0f) < 0.05f && off > 8.0f && V3Len(Cv) < 3.0f;
     bool ok = persp && fabsf(rowLen - 1.0f) < 0.05f && (off <= 8.0f || relative);
-    { static int lg = 0; if (lg < 2) { lg++; Log("Mantis blades: drawing on your forearms: %s%s", ok ? "working" : "the game's camera doesn't match - not drawn", relative ? " (camera-centred)" : ""); } }
+    { static int lg[2] = { 0, 0 }; if (lg[npc] < 2) { lg[npc]++; Log("Mantis blades: drawing on %s forearms: %s%s", npc ? "characters'" : "your", ok ? "working" : "the game's camera doesn't match - not drawn", relative ? " (camera-centred)" : ""); } }
     if (!ok) return;
     static const D3DRENDERSTATETYPE rsList[] = { D3DRS_ZENABLE, D3DRS_ZWRITEENABLE, D3DRS_ZFUNC, D3DRS_ALPHABLENDENABLE, D3DRS_ALPHATESTENABLE,
         D3DRS_STENCILENABLE, D3DRS_SCISSORTESTENABLE, D3DRS_CULLMODE, D3DRS_LIGHTING, D3DRS_FOGENABLE, D3DRS_COLORWRITEENABLE,
@@ -2038,7 +2124,7 @@ static void MB_Pass(IDirect3DDevice9 *dev)
     IDirect3DDevice9_SetLight(dev, 1, &L2); IDirect3DDevice9_LightEnable(dev, 1, TRUE);
     IDirect3DDevice9_LightEnable(dev, 2, FALSE); IDirect3DDevice9_LightEnable(dev, 3, FALSE);
     int drawn = 0;
-    for (int h = 0; h < 2; h++) {
+    if (!npc) for (int h = 0; h < 2; h++) {
         if (!g_mbDraw[h]) continue;
         char *hb = g_mbBone[h]; if (!hb || IsBadReadPtr(hb, 0xC0) || hb != g_bones[h][B_HAND]) continue;
         MbSet *S = &g_mbSet[g_mbSetH[h] >= 0 && g_mbSetH[h] < g_mblN ? g_mbSetH[h] : 0];
@@ -2047,41 +2133,12 @@ static void MB_Pass(IDirect3DDevice9 *dev)
         float B[4][3];   /* origin, X, Y, Z in the world (X/Y/Z per model metre) */
         for (int a = 0; a < 4; a++) for (int i = 0; i < 3; i++) B[a][i] = sc * (R[i * 3] * g_mbL[h][a][0] + R[i * 3 + 1] * g_mbL[h][a][1] + R[i * 3 + 2] * g_mbL[h][a][2]);
         for (int i = 0; i < 3; i++) B[0][i] += T[i] - (relative ? Cp[i] : 0.0f);
-        /* the animation frame: eased, between two of the sampled frames */
-        float e = g_mbT[h]; e = e * e * (3.0f - 2.0f * e);
-        float fp = e * (float)(S->nFr - 1); int f0 = (int)fp; if (f0 >= S->nFr - 1) f0 = S->nFr - 2; float fw = fp - (float)f0;
-        float G[3][12];
-        for (int g = 0; g < 3; g++) { const float *a = S->fr + ((size_t)g * S->nFr + f0) * 12, *c = a + 12; for (int k = 0; k < 12; k++) G[g][k] = a[k] + (c[k] - a[k]) * fw; }
-        for (int q = 0; q < S->nm; q++) {
-            MbMesh *M = &S->m[q]; if (M->nv <= 0 || M->ni < 3) continue;
-            const float *g = G[M->grp];
-            float W[3][4];   /* model-to-world for this piece */
-            for (int i = 0; i < 3; i++) {
-                for (int c = 0; c < 3; c++) W[i][c] = B[1][i] * g[0 * 4 + c] + B[2][i] * g[1 * 4 + c] + B[3][i] * g[2 * 4 + c];
-                W[i][3] = B[0][i] + B[1][i] * g[3] + B[2][i] * g[7] + B[3][i] * g[11];
-            }
-            float *o = g_mbVtx;
-            for (int k = 0; k < M->nv; k++, o += 6) {
-                const float *v = M->pos + k * 3, *nn = M->nrm + k * 3;
-                for (int i = 0; i < 3; i++) { o[i] = W[i][0] * v[0] + W[i][1] * v[1] + W[i][2] * v[2] + W[i][3]; o[3 + i] = W[i][0] * nn[0] + W[i][1] * nn[1] + W[i][2] * nn[2]; }
-            }
-            /* its look: the blade's colour on the steel, the edge bright, the accents (thermal glow) as modelled */
-            float col[3] = { 0.6f, 0.62f, 0.66f }, em[3] = { 0, 0, 0 }, spec = g_mbMatte ? 0.0f : 0.9f, pw = g_mbMatte ? 4.0f : 48.0f;
-            switch (M->cls) {
-            case 0: MB_Hsv(g_mbHue, g_mbSat, g_mbVal, col); break;
-            case 1: col[0] = col[1] = 0.07f; col[2] = 0.08f; spec *= 0.5f; break;
-            case 2: if (M->em[0] + M->em[1] + M->em[2] > 0.01f) { memcpy(col, M->col, 12); for (int i = 0; i < 3; i++) em[i] = fminf(M->col[i] * 0.85f, 1.0f); }
-                    else { col[0] = 0.86f; col[1] = 0.88f; col[2] = 0.92f; spec = g_mbMatte ? 0.15f : 1.0f; pw = g_mbMatte ? 6.0f : 80.0f; } break;
-            case 3: memcpy(col, M->col, 12); if (M->em[0] + M->em[1] + M->em[2] > 0.01f) for (int i = 0; i < 3; i++) em[i] = fminf(M->col[i] * 0.9f, 1.0f); break;
-            default: col[0] = col[1] = 0.24f; col[2] = 0.26f; break;
-            }
-            D3DMATERIAL9 mt; memset(&mt, 0, sizeof mt);
-            mt.Diffuse.r = col[0]; mt.Diffuse.g = col[1]; mt.Diffuse.b = col[2]; mt.Diffuse.a = 1.0f;
-            mt.Ambient = mt.Diffuse; mt.Specular.r = mt.Specular.g = mt.Specular.b = spec; mt.Specular.a = 1.0f; mt.Power = pw;
-            mt.Emissive.r = em[0]; mt.Emissive.g = em[1]; mt.Emissive.b = em[2];
-            IDirect3DDevice9_SetMaterial(dev, &mt);
-            if (SUCCEEDED(IDirect3DDevice9_DrawIndexedPrimitiveUP(dev, D3DPT_TRIANGLELIST, 0, (UINT)M->nv, (UINT)(M->ni / 3), M->idx, D3DFMT_INDEX16, g_mbVtx, 24))) drawn++;
-        }
+        drawn += MB_DrawBlade(dev, S, B, g_mbT[h], false);
+    }
+    else for (int q = 0; q < g_mbNpcN; q++) {   /* (characters' blades: placed in the world by MB_Prepare) */
+        float B[4][3]; memcpy(B, g_mbNpc[q].B, sizeof B);
+        if (relative) for (int i = 0; i < 3; i++) B[0][i] -= Cp[i];
+        drawn += MB_DrawBlade(dev, &g_mbSet[g_mbNpc[q].set], B, g_mbNpc[q].t, true);
     }
     /* put it all back for the game's own draw */
     for (int i = 0; i < NRS; i++) IDirect3DDevice9_SetRenderState(dev, rsList[i], rsSave[i]);
@@ -2098,7 +2155,7 @@ static void MB_Pass(IDirect3DDevice9 *dev)
     else IDirect3DDevice9_SetFVF(dev, fvfSave);
     IDirect3DDevice9_SetStreamSource(dev, 0, vbSave, vbOff, vbStride); if (vbSave) IDirect3DVertexBuffer9_Release(vbSave);
     IDirect3DDevice9_SetIndices(dev, ibSave); if (ibSave) IDirect3DIndexBuffer9_Release(ibSave);
-    static int dl = 0; if (dl++ < 3) Log("Mantis blades: drawn (%d pieces, colour hue %.0f sat %.2f light %.2f, %s)", drawn, g_mbHue, g_mbSat, g_mbVal, g_mbMatte ? "matte" : "shiny");
+    static int dl = 0; if (!npc && dl++ < 3) Log("Mantis blades: drawn (%d pieces, colour hue %.0f sat %.2f light %.2f, %s)", drawn, g_mbHue, g_mbSat, g_mbVal, g_mbMatte ? "matte" : "shiny");
 }
 static void MB_SaveIni(void)
 {
