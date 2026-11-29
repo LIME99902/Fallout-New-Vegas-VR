@@ -64,3 +64,9 @@ Finishing **Ripper on the Hill** gives **+30 NCR fame**. Once you've left the Fo
 - Raise your fists and they slide out (about half a second). Holster, draw a weapon or grab something with that hand and they slide back in.
 - Cyberware screen: pick any arm blade, then **BLADE COLOUR...** opens the blade look picker: a colour wheel (point and hold the trigger), a dark-to-light slider, and SHINY / MATTE. **DONE** or B closes it. Saved in FNVR.ini (`[Cyberware] fBladeHue`, `fBladeSat`, `fBladeVal`, `bBladeMatte`).
 - Fine-tune placement in FNVR.ini `[Cyberware]`: `fBladeForward`, `fBladeUp`, `fBladeSide` (metres).
+
+## 2.18.22 - Judas and Hunter's dialogue
+- Hunter.esp's dialogue result scripts never ran in the game, so FNVR.dll now reads the answers off the dialogue screen and sets the quest globals itself. This covers Judas's fights, naming Ulysses, the quest start, Hunter's discount, the hunt for Ulysses, and Judas's ripperdoc.
+- "I've been to Big Mountain before, and left." now leads on to "[Speech 75] Didn't answer my question."
+- Judas carries 30 caps. Every hit from his gladius sets the target on fire and throws them back (you get knocked back).
+- Hunter: "Let's trade gear." opens his inventory once the talk ends.

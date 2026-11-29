@@ -482,9 +482,12 @@ static void Cy_CoEnd(bool undo)
 /* xNVSE's events: a hit you land, a kill you make (counted here, handled on the next tick) */
 static void *Cy_Form(void *scr);
 static void *volatile g_cyShot[32]; static volatile LONG g_cyShotW = 0, g_cyShotR = 0;
+static void *volatile g_cyJudasRef = NULL;   /* (Judas: his blade's hits burn and throw - 2.18.22) */
+static void *volatile g_cyJHit[16]; static volatile LONG g_cyJHitW = 0, g_cyJHitR = 0;
 static void Cy_OnHit(void *thisObj, void *params)
 {
     (void)thisObj; void **p = (void **)params; void *pl = GetPlayer();
+    if (p && p[0] && p[1] && p[1] == g_cyJudasRef && p[0] != p[1] && g_cyJHitW - g_cyJHitR < 16) { g_cyJHit[g_cyJHitW & 15] = p[0]; InterlockedIncrement(&g_cyJHitW); }
     if (p && pl && p[1] == pl && p[0] && p[0] != pl) {
         InterlockedIncrement(&g_cyHits);
         if (g_cyShotW - g_cyShotR < 32) { g_cyShot[g_cyShotW & 31] = p[0]; InterlockedIncrement(&g_cyShotW); }   /* (who you hit - for Hunter's Vector) */
@@ -1262,6 +1265,32 @@ static void Cy_HunterMateTick(double now)
 /* Ripper on the Hill (FNVVRMC - Hunter.esp): asking Hunter at the Fort about the Legion's ripperdoc starts it; Judas, in the Fort's
    Weather Monitoring Station, talks first when you walk in; a fight when the talk goes wrong, or after he names Ulysses (Hunter
    speaks up first); done when Judas dies or you take the supply report off him. The dialogue sets the globals, this runs the quest and the fights. */
+/* Judas's gladius: every hit sets them on fire and throws them (you: knocked back through the momentum system) */
+static void Cy_JudasHits(void)
+{
+    static void *sF = NULL; static bool bad = false; static double nextFor[16]; static void *whoFor[16];
+    while (g_cyJHitR != g_cyJHitW) {
+        char *v = (char *)g_cyJHit[g_cyJHitR & 15]; InterlockedIncrement(&g_cyJHitR);
+        char *j = (char *)g_cyJudasRef; if (!v || !j || IsBadReadPtr(v, 0x40) || IsBadReadPtr(j, 0x40)) continue;
+        double now = QpcMs(); int slot = -1;   /* (one throw per victim per 0.6 s - a swing can register more than once) */
+        for (int i = 0; i < 16; i++) if (whoFor[i] == v) slot = i;
+        if (slot < 0) { slot = 0; for (int i = 1; i < 16; i++) if (nextFor[i] < nextFor[slot]) slot = i; whoFor[slot] = v; nextFor[slot] = 0; }
+        if (now < nextFor[slot]) continue; nextFor[slot] = now + 600.0;
+        if (!sF && !bad) {
+            sF = Cy_Compile("ref rFnvrV\nBegin Function { rFnvrV }\nrFnvrV.CastImmediateOnSelf EnchIncendiaryGrenadeEffect\nif rFnvrV != player\nFNVVRMCJudasREF.PushActorAway rFnvrV 14\nendif\nSetFunctionValue 1\nEnd\n");
+            bad = !sF; if (bad) Log("Ripper on the Hill: the game wouldn't take Judas's blade script");
+        }
+        typedef bool (*CallFn_t)(void *, void *, void *, void *, uint8_t, ...);
+        struct { double num; uint8_t type; uint8_t pad[23]; } res; memset(&res, 0, sizeof res);
+        if (sF && g_scriptIntf && g_scriptIntf->CallFunction) ((CallFn_t)g_scriptIntf->CallFunction)(sF, GetPlayer(), NULL, &res, 1, v);
+        if (v == (char *)GetPlayer()) {
+            const float *a = (const float *)(j + 0x30), *b = (const float *)(v + 0x30); float d[2] = { b[0] - a[0], b[1] - a[1] };
+            float u = g_unitsPerMeter; Mom_Burst(d, 14.0f * u, 220.0, 4.0f * u, NULL, 0);
+            Cy_Buzz(3000); UIMessage("Judas's blade sets you on fire!");
+        }
+        static int lg = 0; if (lg++ < 20) Log("Ripper on the Hill: Judas's blade hit %08X - set on fire%s", *(uint32_t *)(v + 0x0C), v == (char *)GetPlayer() ? ", knocked back" : " and thrown");
+    }
+}
 static void Cy_JudasTick(double now)
 {
     static double next = 0; static void *s = NULL, *sDoc = NULL; static bool bad = false, docNear = false;
@@ -1292,7 +1321,7 @@ static void Cy_JudasTick(double now)
             "if FNVVRMCJudasAct == 1\nset FNVVRMCJudasAct to 0\nFNVVRMCJudasREF.StartCombat player\nset fnviR to 3\nendif\n"
             "if FNVVRMCJudasAct == 2\nset FNVVRMCJudasAct to 0\nset fnviR to 6\nif FNVVRMCHunterMate == 1\nif FNVVRMCHunterREF.GetDead == 0\nif FNVVRMCHunterREF.GetDistance player < 2500\n"
             "FNVVRMCHunterREF.StartConversation player FNVVRMCHunterTopicRobo\nset fnviR to 7\nendif\nendif\nendif\nendif\n"
-            "if player.GetItemCount FNVVRMCUlyssesReport > 0\nset fnviA to 1\nendif\n"
+            "if player.GetHasNote FNVVRMCUlyssesReport\nset fnviA to 1\nendif\n"
             "if FNVVRMCJudasREF.GetDead\nset fnviA to 1\nendif\n"
             "if fnviA\nif GetStage FNVVRMCRipperOnTheHill < 100\nif GetStage FNVVRMCRipperOnTheHill < 10\nSetStage FNVVRMCRipperOnTheHill 10\nendif\n"
             "SetObjectiveDisplayed FNVVRMCRipperOnTheHill 20 1\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 10 1\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 20 1\n"
@@ -1302,6 +1331,16 @@ static void Cy_JudasTick(double now)
         if (!s) { bad = true; Log("Ripper on the Hill: not available (FNVVRMC - Hunter.esp 2.18.7 or newer isn't loaded)"); return; }
         Log("Ripper on the Hill: ready");
     }
+    {   static void *sJ = NULL; static bool jb = false; static int gJ = -1;
+        if (gJ != g_cyGen || !g_cyJudasRef) { if (!sJ && !jb) { sJ = Cy_Compile("ref rFnvrJ\nBegin Function { }\nset rFnvrJ to FNVVRMCJudasREF\nSetFunctionValue rFnvrJ\nEnd\n"); jb = !sJ; }
+            g_cyJudasRef = sJ ? Cy_Form(sJ) : NULL; gJ = g_cyGen; } }
+    {   /* (2.18.22) Ripper on the Hill ended early in 2.18.21 (the report check counted wrongly) while Judas still lives: back to finding out who supplies him */
+        static void *sR = NULL; static bool rb = false; static int gR = -1;
+        if (gR != g_cyGen) { gR = g_cyGen;
+            if (!sR && !rb) { sR = Cy_Compile("int fnviV\nBegin Function { }\nset fnviV to 0\nif GetStage FNVVRMCRipperOnTheHill >= 100\nif FNVVRMCJudasREF.GetDead == 0\nif player.GetHasNote FNVVRMCUlyssesReport == 0\n"
+                "ResetQuest FNVVRMCRipperOnTheHill\nSetStage FNVVRMCRipperOnTheHill 20\nSetObjectiveCompleted FNVVRMCRipperOnTheHill 10 1\nSetObjectiveDisplayed FNVVRMCRipperOnTheHill 20 1\nset fnviV to 1\nendif\nendif\nendif\nSetFunctionValue fnviV\nEnd\n");
+                rb = !sR; if (rb) Log("Ripper on the Hill: (no quest repair - the game wouldn't take it)"); }
+            double rv = 0; if (sR && Cy_CallNum(sR, 0, 0, &rv) && rv > 0.5) Log("Ripper on the Hill: it was marked done too early - back to finding out who supplies Judas"); } }
     double v = 0;
     if (Cy_CallNum(s, 0, 0, &v)) {
         int r = (int)v;
@@ -1454,7 +1493,7 @@ static void Cy_Tick(void)
                 if (strcmp(now, lastT) && logs < 60) { logs++; Log("Cyberware: Hunter's dialogue screen shows: %s", now[0] ? now : "(no text found)"); snprintf(lastT, sizeof lastT, "%s", now); } }
             bool said = dm && Cy_TileHasText(dm, "Everything you need", 0, &budget);
             if (said && !hSaid && !(g_setOpen && g_setPage == SP_CYBER)) {
-                g_cyAtDoc = true;
+                g_cyAtDoc = true; g_cyDocHunter = true;   /* (his half price applies here too) */
                 Log("Cyberware: Hunter - \"Everything you need.\" - opening the ripperdoc");
                 Cyber_Open(true);
             }
@@ -1543,6 +1582,42 @@ static void Cy_Tick(void)
             eSaid = price; (void)ears;
         }
         if (!g_cyTalkHunter) hSaid = false;
+        {   /* (2.18.22) what Hunter's and Judas's answers do, read off the dialogue screen: Hunter.esp's result scripts never ran in
+               the game (no global they set ever changed), so the answers themselves set the quests' globals here */
+            static const struct { const char *said; const char *src; const char *log; int after; } dx[] = {
+                { "Wouldn't mind finding out their supplier", "Begin Function { }\nif FNVVRMCRipperStart == 0\nset FNVVRMCRipperStart to 1\nendif\nSetFunctionValue 1\nEnd\n", "Ripper on the Hill: Hunter wants to know who supplies the Legion", 0 },
+                { "everything ends in blood", "Begin Function { }\nset FNVVRMCJudasAct to 1\nSetFunctionValue 1\nEnd\n", "Ripper on the Hill: Judas - \"everything ends in blood\" - he'll attack", 0 },
+                { "Wrong question, choom", "Begin Function { }\nset FNVVRMCJudasAct to 1\nSetFunctionValue 1\nEnd\n", "Ripper on the Hill: Judas - \"Wrong question\" - he'll attack", 0 },
+                { "You ask too many questions", "Begin Function { }\nset FNVVRMCJudasAct to 1\nSetFunctionValue 1\nEnd\n", "Ripper on the Hill: Judas - \"too many questions\" - he'll attack", 0 },
+                { "It was Ulysses that brought everything", "Begin Function { }\nset FNVVRMCJudasAct to 2\nSetFunctionValue 1\nEnd\n", "Ripper on the Hill: Judas named Ulysses", 0 },
+                { "throw in a discount on your chrome", "Begin Function { }\nset FNVVRMCHunterDiscount to 1\nSetFunctionValue 1\nEnd\n", "Cyberware: Hunter gives you half-price chrome", 0 },
+                { "Let's go find him, choom", "Begin Function { }\nif FNVVRMCAssassinStart == 0\nset FNVVRMCAssassinStart to 1\nendif\nSetFunctionValue 1\nEnd\n", "Assassinate the Assassin: Hunter's in", 0 },
+                { "What kinda chrome you looking for", NULL, "Cyberware: Judas - opening his ripperdoc", 1 },
+                { "Let's see what you're carrying", NULL, "Hunter companion: trading gear once the talk ends", 2 } };
+            enum { NDX = sizeof dx / sizeof dx[0] };
+            static bool dxSaid[NDX]; static void *dxScr[NDX]; static bool dxBad[NDX]; static int dxScan = 0; static bool tradeAfter = false;
+            if (dlg && ++dxScan >= 6) {
+                dxScan = 0; char *dm2 = Vc_DialogTileMenu();
+                for (int k = 0; k < NDX; k++) {
+                    int bud = 4000; bool on = dm2 && Cy_TileHasText(dm2, dx[k].said, 0, &bud);
+                    if (on && !dxSaid[k]) {
+                        if (dx[k].src && !dxScr[k] && !dxBad[k]) { dxScr[k] = Cy_Compile(dx[k].src); dxBad[k] = !dxScr[k]; }
+                        bool ok = !dx[k].src || (dxScr[k] && Cy_CallNum(dxScr[k], 0, 0, NULL));
+                        Log("%s%s", dx[k].log, ok ? "" : " (the game wouldn't run its script)");
+                        if (dx[k].after == 1 && !(g_setOpen && g_setPage == SP_CYBER)) { g_cyAtDoc = true; g_cyDocHunter = false; Cyber_Open(true); }
+                        if (dx[k].after == 2) tradeAfter = true;
+                    }
+                    dxSaid[k] = on;
+                }
+            }
+            if (!dlg) for (int k = 0; k < NDX; k++) dxSaid[k] = false;
+            if (!dlg && tradeAfter && g_inGameplay) {   /* (his inventory, the way the game's own companions open theirs) */
+                tradeAfter = false;
+                static void *tScr = NULL; static bool tBad = false;
+                if (!tScr && !tBad) { tScr = Cy_Compile("Begin Function { }\nFNVVRMCHunterREF.OpenTeammateContainer 1\nSetFunctionValue 1\nEnd\n"); tBad = !tScr; if (tBad) Log("Hunter companion: the game wouldn't open his inventory"); }
+                if (tScr) Cy_CallNum(tScr, 0, 0, NULL);
+            }
+        }
         /* Hunter (FNVVRMC - Hunter.esp, New Vegas Medical Clinic), the ripperdoc: his "What kind of chrome do you have?" topic sets the
            global FNVVRMCHunterChrome to 1; it's read (and cleared) here while you're talking */
         static void *hScr = NULL; static bool hBad = false; static int hWait = 0;
@@ -1622,6 +1697,7 @@ static void Cy_Tick(void)
     }
     Cy_HunterMateTick(now);
     Cy_JudasTick(now);
+    Cy_JudasHits();
     Cy_SecondHeartTick(now);
     Cy_FireTick(now);
     if (g_cyActivate) { g_cyActivate = false; Cy_AbilityStart(); }

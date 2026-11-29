@@ -471,6 +471,7 @@ for s_, d_ in jud.subs:
 k = [i for i, x in enumerate(js) if x[0] in ('AIDT', 'PKID')][0]
 for item in (0xEE481, 0xEE483, 0x15430B, NOTE_ID):   # centurion armor and helmet, machete gladius, the report
     js.insert(k, ['CNTO', fid(item) + struct.pack('<i', 1)]); k += 1
+js.insert(k, ['CNTO', fid(0x0000000F) + struct.pack('<i', 30)]); k += 1   # (2.18.22) 30 caps
 jud.subs = js
 jud.set('EDID', z('FNVVRMCJudas')); jud.set('FULL', z('Judas'))
 jud.set('NAM6', f32(1.17))   # as tall as Hunter
@@ -548,7 +549,7 @@ j_ans = jinfo("Fine. It was Ulysses that brought everything here, with the help 
               "slaves the rest of the way to the Fort. You'd be surprised how heavy that thing is.", prompt=PR['ANSWER'], goodbye=True, conds=[SPEECH(75)], act=2)
 j_ansF = jinfo("You ask too many questions.", prompt=PR['ANSWER'], goodbye=True, act=1); j_ansF.set('PNAM', fid(j_ans.fid))
 j_bmt = jinfo("Well, ain't that something. Look, I don't care, kid. You're not buying, then you're leaving. End of story.",
-              prompt=PR['BMT'], goodbye=True, conds=[qdone(0x05002FCC)])
+              prompt=PR['BMT'], choices=(TJ['ANSWER'],), conds=[qdone(0x05002FCC)])   # (2.18.22: on to "Didn't answer my question", not the end of the talk)
 j_chrome = jinfo("A friend of the Legion is a friend to me. What kinda chrome you looking for?", prompt=PR['CHROME'], choices=(TJ['LEAVE'],),
                  conds=LEGION_FRIEND, chrome=True)
 TI = {'INTRO': [j_intro], 'HUNTER': [j_hunter], 'NOREDS': [j_noreds], 'CAESAR': [j_caesar], 'LEAVE': [j_leave],
@@ -599,7 +600,9 @@ rk = info("Good riddance, all of it. At least it's over now. I'll put a good wor
           prompt=P_RKILLED, choices=tuple(TOPICS))
 add_conds(rk, [UL_DEAD]); set_glob(rk, g_disc, 1)
 # going hunting: before Lonesome Road it starts Assassinate the Assassin
-rh = Rec('INFO', new(), subs=[['DATA', bytes([0, 0, 0x01, 0])], ['QSTI', fid(QST_ID)], ['PNAM', fid(0)], ['CTDA', cond_is_hunter()],
+rh = Rec('INFO', new(), subs=[['DATA', bytes([0, 0, 0x01, 0])], ['QSTI', fid(QST_ID)], ['PNAM', fid(0)],
+                              ['TRDT', struct.pack('<IiI B3s I B3s', 0, 50, 0, 1, b'\0\0\0', 0, 1, b'\0\0\0')], ['NAM1', z("Let's go find him, choom.")], ['NAM2', b'\0'], ['NAM3', b'\0'],   # (2.18.22: a line, so FNVR.dll sees it)
+                              ['CTDA', cond_is_hunter()],
                               ['SCHR', SCHR0], ['NEXT', b''], ['SCHR', SCHR0], ['RNAM', z(P_RHUNT)], ['ANAM', fid(NPC_ID)]])
 add_conds(rh, [UL_ALIVE, qstate(LR_END, 0.0), qstate(LR_APOC, 0.0)]); set_glob(rh, g_astart, 1)
 rh2 = Rec('INFO', new(), subs=[['DATA', bytes([0, 0, 0x01, 0])], ['QSTI', fid(QST_ID)], ['PNAM', fid(rh.fid)], ['CTDA', cond_is_hunter()],
@@ -624,6 +627,16 @@ set_mate(jc, 4)
 for g_ in dial_items:
     if isinstance(g_, Grup) and g_.gtype == 7 and g_.label == T_JOIN:
         g_.items.insert(0, jc); ji.set('PNAM', fid(jc.fid))   # (asked first: no ears needed once he's dead)
+
+# (2.18.22) trading gear by talking: "Let's trade gear." - FNVR.dll opens his inventory once the talk ends (OpenTeammateContainer)
+T_TRADE = new()
+tr = info("Let's see what you're carrying.", prompt="Let's trade gear.", goodbye=True)
+add_conds(tr, [cond(74, MATE_ID, 0, op=0, val=1.0)])
+dial_items += [topic(T_TRADE, 'FNVVRMCHunterTopicTrade', "Let's trade gear."), Grup(T_TRADE, 7, [tr])]
+for r_ in walk(dial_items):
+    if r_.typ == 'INFO' and r_.get('ANAM') == fid(NPC_ID) and any(x[0] == 'TCLT' and x[1] == fid(T_BYE) for x in r_.subs) and r_ is not tr:
+        k_ = [i for i, x in enumerate(r_.subs) if x[0] == 'TCLT' and x[1] == fid(T_BYE)][0]
+        r_.subs.insert(k_, ['TCLT', fid(T_TRADE)])
 
 # ---------------------------------------------------------------- write
 top = [
