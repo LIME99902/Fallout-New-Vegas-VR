@@ -1556,7 +1556,7 @@ static void Cy_Tick(void)
             static const struct { const char *said; const char *src; const char *log; } hm[3] = {
                 { "two chromed out chooms", "int fnviV\nBegin Function { }\nset fnviV to 0\nif FNVVRMCHunterMate == 0\nif GetDeadCount FortCaesar > 0\nset FNVVRMCHunterMate to 4\n"
                   "else\nset FNVVRMCHunterMate to 3\nendif\nset fnviV to 1\nendif\nSetFunctionValue fnviV\nEnd\n", "agreed to join you" },
-                { "head back to the clinic", "int fnviV\nBegin Function { }\nset fnviV to 0\nif FNVVRMCHunterMate == 1\nset FNVVRMCHunterMate to 2\nset fnviV to 1\nendif\nSetFunctionValue fnviV\nEnd\n", "heading back to the clinic" },
+                { "ll head back to the clinic", "int fnviV\nBegin Function { }\nset fnviV to 0\nif FNVVRMCHunterMate == 1\nset FNVVRMCHunterMate to 2\nset fnviV to 1\nendif\nSetFunctionValue fnviV\nEnd\n", "heading back to the clinic" },
                 { "Back in action", "int fnviV\nBegin Function { }\nset fnviV to 0\nif FNVVRMCHunterMate == 2\nset FNVVRMCHunterMate to 1\nset fnviV to 1\nendif\nSetFunctionValue fnviV\nEnd\n", "back with you" } };
             static bool hmSaid[3]; static void *hmScr[3]; static bool hmBad[3];
             for (int k = 0; k < 3; k++) {
